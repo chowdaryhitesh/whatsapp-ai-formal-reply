@@ -89,25 +89,12 @@
     selection.addRange(range);
   }
 
-  function dispatchInputEvents(el, text) {
+  function dispatchInputEventOnly(el) {
     const win = el.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
-    const InputEvt = win?.InputEvent || (typeof InputEvent !== 'undefined' ? InputEvent : null);
     const Evt = win?.Event || (typeof Event !== 'undefined' ? Event : null);
-
-    if (InputEvt) {
-      el.dispatchEvent(new InputEvt('beforeinput', {
-        bubbles: true,
-        cancelable: true,
-        inputType: 'insertText',
-        data: text,
-      }));
-      el.dispatchEvent(new InputEvt('input', {
-        bubbles: true,
-        cancelable: false,
-        inputType: 'insertText',
-        data: text,
-      }));
-    } else if (Evt) {
+    // Intentionally do NOT dispatch beforeinput(insertText) after mutating the DOM,
+    // because Lexical/React editors treat beforeinput as a second insertion command.
+    if (Evt) {
       el.dispatchEvent(new Evt('input', { bubbles: true }));
     }
   }
@@ -122,7 +109,7 @@
   function applyDomFallback(doc, composer, finalText) {
     if (composer.tagName === 'TEXTAREA' || composer.tagName === 'INPUT') {
       composer.value = finalText;
-      dispatchInputEvents(composer, finalText);
+      dispatchInputEventOnly(composer);
       return;
     }
 
@@ -153,7 +140,7 @@
       }
     }
 
-    dispatchInputEvents(composer, finalText);
+    dispatchInputEventOnly(composer);
   }
 
   function tryExecCommandInsert(doc, composer, finalText) {
@@ -171,7 +158,7 @@
     const win = doc.defaultView || (typeof window !== 'undefined' ? window : null);
     const DT = win?.DataTransfer || (typeof DataTransfer !== 'undefined' ? DataTransfer : null);
     const CE = win?.ClipboardEvent || (typeof ClipboardEvent !== 'undefined' ? ClipboardEvent : null);
-    if (!DT || !CE) return false;
+    if (!DT || !CE) return { dispatched: false, handled: false };
     try {
       selectAllContents(doc, composer);
       const dt = new DT();
@@ -181,10 +168,12 @@
         cancelable: true,
         clipboardData: dt,
       });
-      composer.dispatchEvent(pasteEvent);
-      return true;
+      const notCancelled = composer.dispatchEvent(pasteEvent);
+      // Lexical/React editors call event.preventDefault() when they consume the paste asynchronously.
+      const handled = !notCancelled || Boolean(pasteEvent.defaultPrevented);
+      return { dispatched: true, handled };
     } catch {
-      return false;
+      return { dispatched: false, handled: false };
     }
   }
 
@@ -245,26 +234,35 @@
     }
 
     let method = 'none';
+    let verified = false;
+
+    // IMPORTANT: Never run more than one insertion strategy that was accepted by the editor.
+    // WhatsApp Web's Lexical editor commits updates asynchronously; running a fallback immediately
+    // after an accepted execCommand or prevented paste event causes duplicate/triple text insertion.
 
     // Strategy 1: Native browser execCommand (best compatibility with React/Lexical editors).
     if (composer.tagName !== 'TEXTAREA' && composer.tagName !== 'INPUT') {
-      if (tryExecCommandInsert(doc, composer, finalText) && verifyInsertedText(composer, finalText)) {
+      const execAccepted = tryExecCommandInsert(doc, composer, finalText);
+      verified = verifyInsertedText(composer, finalText);
+      if (execAccepted || verified) {
         method = 'execCommand';
       }
     }
 
-    // Strategy 2: Synthetic ClipboardEvent paste (Lexical fallback).
+    // Strategy 2: Synthetic ClipboardEvent paste (only when execCommand was unavailable/rejected).
     if (method === 'none' && composer.tagName !== 'TEXTAREA' && composer.tagName !== 'INPUT') {
-      tryPasteFallback(doc, composer, finalText);
-      if (verifyInsertedText(composer, finalText)) {
+      const pasteRes = tryPasteFallback(doc, composer, finalText);
+      verified = verifyInsertedText(composer, finalText);
+      if (pasteRes.handled || verified) {
         method = 'paste';
       }
     }
 
-    // Strategy 3: Direct plain-text DOM update + beforeinput/input events.
+    // Strategy 3: Direct plain-text DOM update + input event only (no beforeinput duplicate trigger).
     if (method === 'none') {
       applyDomFallback(doc, composer, finalText);
-      if (verifyInsertedText(composer, finalText)) {
+      verified = verifyInsertedText(composer, finalText);
+      if (verified) {
         method = 'dom';
       }
     }
@@ -283,7 +281,8 @@
       ok: true,
       mode,
       method,
-      verified: true,
+      verified,
+      pending: !verified,
       length: finalText.length,
       insertedText: readComposerText(composer),
     };

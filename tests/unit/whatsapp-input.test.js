@@ -109,4 +109,64 @@ describe('Category C — WhatsApp Message Insertion & Draft Protection', () => {
     expect(res.ok).toBe(false);
     expect(res.reason).toBe('EMPTY_REPLY');
   });
+
+  it('inserts exactly once on async Lexical editors when execCommand returns true', () => {
+    const { doc } = buildComposerDom('');
+    const composer = waInput.findComposer(doc);
+    let insertCalls = 0;
+    let pasteCalls = 0;
+    let beforeInputCalls = 0;
+
+    doc.execCommand = vi.fn((cmd, _ui, val) => {
+      if (cmd === 'insertText') {
+        insertCalls += 1;
+        // Simulate async Lexical commit (DOM is still empty synchronously right after execCommand).
+        setTimeout(() => { composer.textContent = val; }, 0);
+        return true;
+      }
+      return false;
+    });
+    composer.addEventListener('paste', () => { pasteCalls += 1; });
+    composer.addEventListener('beforeinput', () => { beforeInputCalls += 1; });
+
+    const res = waInput.insertTextIntoComposer('Single formal reply only.', { doc });
+    expect(res.ok).toBe(true);
+    expect(res.method).toBe('execCommand');
+    expect(insertCalls).toBe(1);
+    expect(pasteCalls).toBe(0);
+    expect(beforeInputCalls).toBe(0);
+  });
+
+  it('inserts via paste only once and never triggers DOM fallback when paste is prevented', () => {
+    const { doc } = buildComposerDom('');
+    const composer = waInput.findComposer(doc);
+    let pasteCalls = 0;
+    let beforeInputCalls = 0;
+
+    // Polyfill minimal ClipboardEvent/DataTransfer for jsdom
+    doc.defaultView.DataTransfer = class {
+      constructor() { this.store = {}; }
+      setData(k, v) { this.store[k] = v; }
+      getData(k) { return this.store[k] || ''; }
+    };
+    doc.defaultView.ClipboardEvent = class extends doc.defaultView.Event {
+      constructor(type, init = {}) {
+        super(type, init);
+        this.clipboardData = init.clipboardData;
+      }
+    };
+    composer.addEventListener('paste', (e) => {
+      pasteCalls += 1;
+      e.preventDefault(); // Async Lexical handler consumes paste
+    });
+    composer.addEventListener('beforeinput', () => { beforeInputCalls += 1; });
+
+    const res = waInput.insertTextIntoComposer('Paste once reply.', { doc });
+    expect(res.ok).toBe(true);
+    expect(res.method).toBe('paste');
+    expect(pasteCalls).toBe(1);
+    expect(beforeInputCalls).toBe(0);
+    // DOM fallback must not have mutated composer synchronously
+    expect(waInput.readComposerText(composer)).toBe('');
+  });
 });
