@@ -1,8 +1,6 @@
 'use strict';
 
-const fs = require('node:fs');
 const http = require('node:http');
-const path = require('node:path');
 const { loadConfig } = require('./config');
 const {
   setSecurityHeaders,
@@ -15,36 +13,6 @@ const {
 const { handleHealth } = require('./routes/health');
 const { handleStyles } = require('./routes/styles');
 const { handleGenerateReply } = require('./routes/reply');
-
-const PUBLIC_DIR = path.resolve(__dirname, 'public');
-const PWA_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
-  "img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'self'";
-
-// Strict static route allowlist prevents any path-traversal access outside backend/public/.
-const STATIC_ROUTES = new Map([
-  ['/', { file: 'index.html', contentType: 'text/html; charset=utf-8', csp: PWA_CSP, cache: 'no-store' }],
-  ['/index.html', { file: 'index.html', contentType: 'text/html; charset=utf-8', csp: PWA_CSP, cache: 'no-store' }],
-  ['/styles.css', { file: 'styles.css', contentType: 'text/css; charset=utf-8', csp: PWA_CSP, cache: 'public, max-age=300' }],
-  ['/app.js', { file: 'app.js', contentType: 'application/javascript; charset=utf-8', csp: PWA_CSP, cache: 'public, max-age=300' }],
-  ['/manifest.webmanifest', { file: 'manifest.webmanifest', contentType: 'application/manifest+json; charset=utf-8', csp: PWA_CSP, cache: 'public, max-age=300' }],
-  ['/sw.js', { file: 'sw.js', contentType: 'application/javascript; charset=utf-8', csp: PWA_CSP, cache: 'no-cache' }],
-  ['/icons/icon-192.png', { file: path.join('icons', 'icon-192.png'), contentType: 'image/png', csp: PWA_CSP, cache: 'public, max-age=86400' }],
-  ['/icons/icon-512.png', { file: path.join('icons', 'icon-512.png'), contentType: 'image/png', csp: PWA_CSP, cache: 'public, max-age=86400' }],
-]);
-
-function serveStaticAsset(res, routeSpec) {
-  const fullPath = path.join(PUBLIC_DIR, routeSpec.file);
-  if (!fs.existsSync(fullPath)) return false;
-  const body = fs.readFileSync(fullPath);
-  res.statusCode = 200;
-  res.setHeader('Content-Type', routeSpec.contentType);
-  res.setHeader('Content-Length', body.length);
-  res.setHeader('Content-Security-Policy', routeSpec.csp);
-  res.setHeader('Cache-Control', routeSpec.cache);
-  res.end(body);
-  return true;
-}
 
 function createApp(options = {}) {
   const config = options.config || loadConfig(options);
@@ -76,14 +44,6 @@ function createApp(options = {}) {
       res.statusCode = 204;
       res.end();
       return;
-    }
-
-    if (req.method === 'GET' && STATIC_ROUTES.has(pathname)) {
-      const served = serveStaticAsset(res, STATIC_ROUTES.get(pathname));
-      if (served) {
-        logger({ method: req.method, path: pathname, status: 200, durationMs: Date.now() - startedAt });
-        return;
-      }
     }
 
     if (req.method === 'GET' && pathname === '/api/health') {
