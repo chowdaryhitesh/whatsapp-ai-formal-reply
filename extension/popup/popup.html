@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp AI Formal Reply</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup-shell">
+    <header class="popup-header">
+      <div class="brand">
+        <img src="../assets/icon-32.png" alt="Extension icon" class="brand-icon">
+        <div>
+          <h1>AI Formal Reply</h1>
+          <p class="subtitle">WhatsApp Web Assistant</p>
+        </div>
+      </div>
+      <button type="button" id="theme-toggle" class="icon-btn" title="Switch theme" aria-label="Switch theme">&#9728;</button>
+    </header>
+
+    <section class="status-grid" aria-label="Extension status">
+      <div class="status-card">
+        <span class="status-label">WhatsApp Web</span>
+        <span class="status-pill" id="wa-status" data-state="idle">Checking...</span>
+      </div>
+      <div class="status-card">
+        <span class="status-label">AI Backend</span>
+        <span class="status-pill" id="backend-status" data-state="idle">Checking...</span>
+      </div>
+    </section>
+
+    <section class="control-group">
+      <label class="field-label" for="style-select">Default Reply Style</label>
+      <select id="style-select" class="select-input"></select>
+    </section>
+
+    <div class="notice" id="page-notice" role="status">
+      Open <strong>web.whatsapp.com</strong> to generate formal replies for your active chat.
+    </div>
+
+    <div class="actions">
+      <button type="button" id="open-panel-btn" class="btn btn-primary" disabled>Open Floating Panel</button>
+      <button type="button" id="open-settings-btn" class="btn">Settings &amp; AI Configuration</button>
+    </div>
+
+    <footer class="privacy-note">
+      <span aria-hidden="true">&#128274;</span>
+      <span>On-demand only. No background scraping, no API keys in extension, and no auto-send.</span>
+    </footer>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
