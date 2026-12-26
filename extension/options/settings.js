@@ -13,6 +13,7 @@
 
   const DEFAULT_SETTINGS = {
     backendUrl: 'http://127.0.0.1:8787',
+    backendAuthToken: '',
     defaultStyle: 'professional',
     messageLimit: 20,
     theme: 'dark',
@@ -33,6 +34,7 @@
     messageLimitInput: document.getElementById('message-limit-input'),
     customInstructionsInput: document.getElementById('custom-instructions-input'),
     backendUrlInput: document.getElementById('backend-url-input'),
+    backendTokenInput: document.getElementById('backend-token-input'),
     providerSelect: document.getElementById('provider-select'),
     modelOverrideInput: document.getElementById('model-override-input'),
     timeoutInput: document.getElementById('timeout-input'),
@@ -78,6 +80,7 @@
     els.messageLimitInput.value = String(settings.messageLimit || 20);
     els.customInstructionsInput.value = settings.customInstructionsDefault || '';
     els.backendUrlInput.value = settings.backendUrl || DEFAULT_SETTINGS.backendUrl;
+    if (els.backendTokenInput) els.backendTokenInput.value = settings.backendAuthToken || '';
     els.providerSelect.value = settings.providerPreference || 'auto';
     els.modelOverrideInput.value = settings.modelOverride || '';
     els.timeoutInput.value = String(settings.requestTimeoutMs || 25000);
@@ -92,6 +95,7 @@
       messageLimit: Number(els.messageLimitInput.value),
       customInstructionsDefault: els.customInstructionsInput.value.trim(),
       backendUrl: els.backendUrlInput.value.trim(),
+      backendAuthToken: els.backendTokenInput ? els.backendTokenInput.value.trim() : '',
       providerPreference: els.providerSelect.value,
       modelOverride: els.modelOverrideInput.value.trim(),
       requestTimeoutMs: Number(els.timeoutInput.value),

@@ -21,6 +21,7 @@
 
   const DEFAULT_SETTINGS = {
     backendUrl: 'http://127.0.0.1:8787',
+    backendAuthToken: '',
     defaultStyle: 'professional',
     messageLimit: 20,
     theme: 'dark',
@@ -68,6 +69,7 @@
     const allowedProviders = new Set(['auto', 'openai', 'gemini', 'anthropic', 'ollama', 'custom']);
     const providerPreference = allowedProviders.has(merged.providerPreference) ? merged.providerPreference : 'auto';
     const modelOverride = String(merged.modelOverride || '').trim().slice(0, 120);
+    const backendAuthToken = String(merged.backendAuthToken || '').trim().slice(0, 256);
     const customInstructionsDefault = String(merged.customInstructionsDefault || '').trim().slice(0, MAX_CUSTOM_INSTRUCTION_CHARS);
 
     let backendUrl = DEFAULT_SETTINGS.backendUrl;
@@ -77,6 +79,7 @@
 
     return {
       backendUrl,
+      backendAuthToken,
       defaultStyle,
       messageLimit,
       theme,
@@ -216,11 +219,15 @@
     }
 
     try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (settings.backendAuthToken) {
+        headers.Authorization = `Bearer ${settings.backendAuthToken}`;
+      }
       const response = await fetchWithTimeout(
         `${baseUrl}/api/generate-reply`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify(bodyObj),
         },
         settings.requestTimeoutMs,

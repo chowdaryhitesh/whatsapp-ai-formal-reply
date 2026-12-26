@@ -99,6 +99,12 @@
             <label for="timeout-input">Request Timeout (ms, 3000–60000)</label>
             <input type="number" id="timeout-input" name="requestTimeoutMs" min="3000" max="60000" step="1000" value="25000" required>
           </div>
+
+          <div class="field">
+            <label for="backend-token-input">Backend Access Token (Optional)</label>
+            <input type="password" id="backend-token-input" name="backendAuthToken" maxlength="256" autocomplete="off" placeholder="Only if your remote backend sets BACKEND_AUTH_TOKEN">
+            <span class="hint">This is <strong>not</strong> your AI API key — leave blank for local <code>127.0.0.1</code>.</span>
+          </div>
         </div>
 
         <div class="health-bar">

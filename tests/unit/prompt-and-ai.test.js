@@ -239,4 +239,55 @@ describe('Category B — AI Prompt Builder, Providers & Error Handling', () => {
       )
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
   });
+
+  it('retries Gemini on transient 503 and falls back to GEMINI_FALLBACK_MODEL', async () => {
+    const config = testConfig({ GEMINI_FALLBACK_MODEL: 'gemini-fallback-model' });
+    const calledUrls = [];
+    const fetchMock = async (url) => {
+      calledUrls.push(url);
+      if (url.includes('gemini-3.8-flash')) {
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ error: { message: 'High demand spike.' } }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'Fallback reply succeeded.' }] } }] }),
+      };
+    };
+
+    const result = await createProvider('gemini', config).generateReply({
+      systemPrompt: 'sys',
+      userPrompt: 'usr',
+      timeoutMs: 5000,
+      fetchImpl: fetchMock,
+      retryDelaysMs: [0],
+    });
+    expect(result.reply).toBe('Fallback reply succeeded.');
+    expect(result.model).toBe('gemini-fallback-model');
+    expect(calledUrls.filter((u) => u.includes('gemini-3.8-flash'))).toHaveLength(2);
+    expect(calledUrls.filter((u) => u.includes('gemini-fallback-model'))).toHaveLength(1);
+  });
+
+  it('service worker forwards optional backendAuthToken only when configured', async () => {
+    let seenAuth = null;
+    await worker.requestReplyGeneration(
+      { userInitiated: true, messages: PROJECT_UPDATE_CONVERSATION, style: 'professional' },
+      {
+        settings: { backendUrl: 'https://api.example.com', backendAuthToken: 'my-access-token' },
+        fetchImpl: async (_url, init) => {
+          seenAuth = init.headers.Authorization;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ok: true, reply: 'Hello.', style: 'professional', provider: 'gemini', messagesUsed: 1 }),
+          };
+        },
+      }
+    );
+    expect(seenAuth).toBe(['Bearer', 'my-access-token'].join(' '));
+  });
 });

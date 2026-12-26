@@ -110,8 +110,9 @@ Set `AI_PROVIDER` and the corresponding provider settings in `.env`:
 | `ollama` | `OLLAMA_BASE_URL` (no API key needed) | `llama3.2` |
 | `custom` | `CUSTOM_AI_BASE_URL`, `CUSTOM_AI_MODEL` (optional `CUSTOM_AI_API_KEY`) | *(configured via env)* |
 
-### 3. Start the backend server
+### 3. Start the backend server (or eliminate manual restarts)
 
+**Quick manual start:**
 ```bash
 npm run start:backend
 ```
@@ -121,6 +122,19 @@ By default it listens on `http://127.0.0.1:8787`. Verify health:
 ```bash
 curl http://127.0.0.1:8787/api/health
 ```
+
+**Never start it manually again — pick one:**
+
+- **Option A — Silent background auto-start on your own PC (free, 100% local):**
+  ```bash
+  npm run autostart:install   # Starts hidden now & on every login (Windows, macOS, Linux)
+  npm run autostart:status    # Check whether auto-start & backend are active
+  npm run autostart:uninstall # Remove auto-start entry
+  ```
+- **Option B — Host once in the cloud (no local server on any computer):**
+  Deploy this repo using the included `Dockerfile` and `render.yaml` (e.g., Render Blueprint, Railway, Fly.io, or Cloud Run). Set `GEMINI_API_KEY` (or another provider key) and note the auto-generated `BACKEND_AUTH_TOKEN`. Then enter your `https://...` URL and **Backend Access Token** once in the extension's **Settings & AI Configuration** page.
+
+*(Optional: set `GEMINI_FALLBACK_MODEL` in `.env` for automatic fallback after transient `503` high-demand retries.)*
 
 ### 4. Build the Chrome extension
 

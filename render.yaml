@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: whatsapp-ai-formal-reply-backend
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: BACKEND_AUTH_TOKEN
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        value: chrome-extension://*

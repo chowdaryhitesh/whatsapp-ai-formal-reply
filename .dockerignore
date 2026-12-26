@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+dist
+extension
+tests
+docs
+scripts
+test-results
+playwright-report
+README.md
+vitest.config.js
+package-lock.json

@@ -1,11 +1,12 @@
 'use strict';
 
 class ProviderError extends Error {
-  constructor(message, code, statusCode = 502) {
+  constructor(message, code, statusCode = 502, httpStatus = null) {
     super(message);
     this.name = 'ProviderError';
     this.code = code || 'PROVIDER_ERROR';
     this.statusCode = statusCode;
+    this.httpStatus = httpStatus;
   }
 }
 
@@ -82,7 +83,12 @@ async function fetchJsonWithTimeout(url, init, options = {}) {
       : response.status === 429
         ? 'PROVIDER_RATE_LIMITED'
         : 'PROVIDER_HTTP_ERROR';
-    throw new ProviderError(`AI provider error: ${providerMsg}`, code, response.status === 429 ? 429 : 502);
+    throw new ProviderError(
+      `AI provider error: ${providerMsg}`,
+      code,
+      response.status === 429 ? 429 : 502,
+      response.status
+    );
   }
 
   return data;
