@@ -1,0 +1,14 @@
+{
+  "name": "whatsapp-ai-formal-reply-backend",
+  "version": "1.0.0",
+  "description": "Configurable multi-provider AI backend for the WhatsApp AI Formal Reply Chrome extension. Uses built-in Node.js APIs with zero runtime dependencies.",
+  "private": true,
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "whatsapp-ai-formal-reply",
+  "version": "1.0.0",
+  "description": "AI-powered Manifest V3 Chrome extension that reads the active WhatsApp Web conversation on demand and generates context-aware professional replies.",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "validate:manifest": "node scripts/validate-manifest.mjs",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "build": "node scripts/build.mjs",
+    "start:backend": "node backend/server.js",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "node tests/e2e/run-e2e.mjs",
+    "test:all": "npm run validate:manifest && npm run build && npm run scan:secrets && npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1",
+    "playwright-core": "^1.49.1",
+    "vitest": "^2.1.8"
+  }
+}
