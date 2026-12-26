@@ -14,7 +14,7 @@ function testConfig(extraEnv = {}) {
       OPENAI_API_KEY: 'test-openai-placeholder-999999',
       OPENAI_MODEL: 'gpt-4o-mini',
       GEMINI_API_KEY: 'test-gemini-placeholder-999999',
-      GEMINI_MODEL: 'gemini-3.8-flash',
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
       ANTHROPIC_API_KEY: 'test-anthropic-placeholder-999999',
       ANTHROPIC_MODEL: 'claude-3-5-haiku-latest',
       OLLAMA_MODEL: 'llama3.2',
@@ -245,7 +245,7 @@ describe('Category B — AI Prompt Builder, Providers & Error Handling', () => {
     const calledUrls = [];
     const fetchMock = async (url) => {
       calledUrls.push(url);
-      if (url.includes('gemini-3.8-flash')) {
+      if (url.includes('gemini-3.5-flash-lite')) {
         return {
           ok: false,
           status: 503,
@@ -268,7 +268,7 @@ describe('Category B — AI Prompt Builder, Providers & Error Handling', () => {
     });
     expect(result.reply).toBe('Fallback reply succeeded.');
     expect(result.model).toBe('gemini-fallback-model');
-    expect(calledUrls.filter((u) => u.includes('gemini-3.8-flash'))).toHaveLength(2);
+    expect(calledUrls.filter((u) => u.includes('gemini-3.5-flash-lite'))).toHaveLength(2);
     expect(calledUrls.filter((u) => u.includes('gemini-fallback-model'))).toHaveLength(1);
   });
 

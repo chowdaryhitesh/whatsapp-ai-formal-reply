@@ -12,8 +12,8 @@ function sleep(ms) {
 function createGeminiProvider(providerConfig) {
   const apiKey = providerConfig.apiKey || '';
   const baseUrl = providerConfig.baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
-  const defaultModel = providerConfig.model || 'gemini-3.8-flash';
-  const fallbackModel = String(providerConfig.fallbackModel || '').trim();
+  const defaultModel = providerConfig.model || 'gemini-3.5-flash-lite';
+  const fallbackModel = String(providerConfig.fallbackModel || 'gemini-3.1-flash-lite').trim();
 
   async function callModel(targetModel, { systemPrompt, userPrompt, regenerate, timeoutMs, fetchImpl }) {
     const url = `${baseUrl}/models/${encodeURIComponent(targetModel)}:generateContent`;
@@ -65,25 +65,40 @@ function createGeminiProvider(providerConfig) {
         throw new ProviderError('Gemini API key is not configured in backend environment variables.', 'PROVIDER_NOT_CONFIGURED', 503);
       }
 
-      const delays = Array.isArray(retryDelaysMs) ? retryDelaysMs : [600, 1400];
+      const delays = Array.isArray(retryDelaysMs) ? retryDelaysMs : [500, 1000];
       const candidates = [targetModel];
       if (!model && fallbackModel && fallbackModel !== targetModel) {
         candidates.push(fallbackModel);
       }
 
+      const attemptTimeoutMs = candidates.length > 1
+        ? Math.min(Number(timeoutMs) || 25000, 10000)
+        : (Number(timeoutMs) || 25000);
+
       let lastErr = null;
       for (const candidateModel of candidates) {
+        const isLastModel = candidateModel === candidates[candidates.length - 1];
         for (let attempt = 0; attempt <= delays.length; attempt++) {
           try {
-            return await callModel(candidateModel, { systemPrompt, userPrompt, regenerate, timeoutMs, fetchImpl });
+            return await callModel(candidateModel, {
+              systemPrompt,
+              userPrompt,
+              regenerate,
+              timeoutMs: attemptTimeoutMs,
+              fetchImpl,
+            });
           } catch (err) {
             lastErr = err;
-            const retryable = TRANSIENT_STATUSES.has(err?.httpStatus);
+            const isTimeout = err?.code === 'PROVIDER_TIMEOUT';
+            const retryable = isTimeout || TRANSIENT_STATUSES.has(err?.httpStatus);
             if (!retryable) throw err;
-            if (attempt < delays.length) {
+            // On timeout, fail over immediately to the fallback model instead of stalling on the same one.
+            if (isTimeout && !isLastModel) break;
+            if (!isTimeout && attempt < delays.length) {
               await sleep(delays[attempt]);
               continue;
             }
+            if (isTimeout) break;
           }
         }
       }
