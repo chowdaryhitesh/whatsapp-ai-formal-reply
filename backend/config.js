@@ -73,7 +73,7 @@ function loadConfig(overrides = {}) {
       },
       gemini: {
         apiKey: String(env.GEMINI_API_KEY || '').trim(),
-        model: String(env.GEMINI_MODEL || 'gemini-2.0-flash').trim(),
+        model: String(env.GEMINI_MODEL || 'gemini-3.8-flash').trim(),
         baseUrl: String(env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').trim().replace(/\/+$/, ''),
       },
       anthropic: {

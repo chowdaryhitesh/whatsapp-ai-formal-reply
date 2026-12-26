@@ -6,7 +6,7 @@ const { ProviderError, sanitizeReplyOutput, fetchJsonWithTimeout } = require('./
 function createGeminiProvider(providerConfig) {
   const apiKey = providerConfig.apiKey || '';
   const baseUrl = providerConfig.baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
-  const defaultModel = providerConfig.model || 'gemini-2.0-flash';
+  const defaultModel = providerConfig.model || 'gemini-3.8-flash';
 
   return {
     name: 'gemini',

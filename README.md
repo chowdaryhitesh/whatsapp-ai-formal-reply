@@ -105,7 +105,7 @@ Set `AI_PROVIDER` and the corresponding provider settings in `.env`:
 | `AI_PROVIDER` | Required variables | Default model |
 | --- | --- | --- |
 | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
-| `gemini` | `GEMINI_API_KEY` | `gemini-2.0-flash` |
+| `gemini` | `GEMINI_API_KEY` | `gemini-3.8-flash` |
 | `anthropic` | `ANTHROPIC_API_KEY` | `claude-3-5-haiku-latest` |
 | `ollama` | `OLLAMA_BASE_URL` (no API key needed) | `llama3.2` |
 | `custom` | `CUSTOM_AI_BASE_URL`, `CUSTOM_AI_MODEL` (optional `CUSTOM_AI_API_KEY`) | *(configured via env)* |

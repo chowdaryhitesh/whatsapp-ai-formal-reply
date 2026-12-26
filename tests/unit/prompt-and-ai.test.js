@@ -14,7 +14,7 @@ function testConfig(extraEnv = {}) {
       OPENAI_API_KEY: 'test-openai-placeholder-999999',
       OPENAI_MODEL: 'gpt-4o-mini',
       GEMINI_API_KEY: 'test-gemini-placeholder-999999',
-      GEMINI_MODEL: 'gemini-2.0-flash',
+      GEMINI_MODEL: 'gemini-3.8-flash',
       ANTHROPIC_API_KEY: 'test-anthropic-placeholder-999999',
       ANTHROPIC_MODEL: 'claude-3-5-haiku-latest',
       OLLAMA_MODEL: 'llama3.2',
