@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Gmail Mock Fixture</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #1a1d21;
+      color: #e9edef;
+      padding: 20px 28px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .thread-card {
+      background: #23272d;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      max-width: 720px;
+    }
+    h2.hP {
+      margin: 0 0 14px;
+      font-size: 20px;
+    }
+    .sender {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 8px;
+      color: #9eb0ba;
+    }
+    .gmail_quote, .gmail_signature {
+      font-size: 12px;
+      opacity: 0.65;
+      border-left: 2px solid #555;
+      padding-left: 8px;
+      margin-top: 10px;
+    }
+    .composer-card {
+      background: #23272d;
+      border-radius: 12px;
+      padding: 14px;
+      max-width: 720px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .Am.Al.editable {
+      min-height: 90px;
+      background: #14171a;
+      color: #e9edef;
+      padding: 10px 12px;
+      border-radius: 8px;
+      outline: none;
+      margin-bottom: 10px;
+    }
+    #gmail-send-btn {
+      background: #0b57d0;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .switch-btn {
+      background: #2b313a;
+      color: #e9edef;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a aria-label="Google Account: User (me@example.com)">Account</a>
+    <div>
+      <button type="button" class="switch-btn" id="switch-thread-btn">Switch Thread</button>
+    </div>
+  </div>
+
+  <div role="main" data-thread-perm-id="thread-f:1001" id="thread-root">
+    <h2 class="hP" id="thread-subject">Q4 Project Review Meeting</h2>
+
+    <div id="messages">
+      <div role="listitem" data-message-id="msg-1" class="thread-card">
+        <div class="sender"><span class="gD" email="client@company.example">Client Lead</span></div>
+        <div class="a3s aiL">
+          Hi,<br><br>Could you please share the Q4 project status before Thursday's review meeting?
+          <blockquote class="gmail_quote">On Mon, someone wrote: old quoted email trail</blockquote>
+          <div class="gmail_signature">--<br>Best, Client Lead</div>
+        </div>
+      </div>
+
+      <div role="listitem" data-message-id="msg-2" class="thread-card">
+        <div class="sender"><span class="gD" email="me@example.com">Me</span></div>
+        <div class="a3s aiL">Sure, I am finalizing the notes and will follow up soon.</div>
+      </div>
+    </div>
+
+    <div class="composer-card">
+      <div
+        class="Am Al editable"
+        contenteditable="true"
+        role="textbox"
+        g_editable="true"
+        aria-label="Message Body"
+      ></div>
+      <button type="button" id="gmail-send-btn" aria-label="Send">Send</button>
+    </div>
+  </div>
+
+  <script>
+    window.__gmailSendClicks = 0;
+    window.__gmailEnterCount = 0;
+    document.getElementById('gmail-send-btn').addEventListener('click', () => { window.__gmailSendClicks += 1; });
+    document.querySelector('[aria-label="Message Body"]').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.__gmailEnterCount += 1;
+    });
+    document.getElementById('switch-thread-btn').addEventListener('click', () => {
+      document.getElementById('thread-root').setAttribute('data-thread-perm-id', 'thread-f:2002');
+      document.getElementById('thread-subject').textContent = 'Invoice Follow-up';
+      window.location.hash = '#inbox/thread2002';
+    });
+  </script>
+</body>
+</html>

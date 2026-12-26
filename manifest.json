@@ -2,13 +2,14 @@
   "manifest_version": 3,
   "name": "WhatsApp AI Formal Reply",
   "version": "1.0.0",
-  "description": "Reads the active WhatsApp Web conversation only when requested and generates context-aware professional replies without ever sending automatically.",
+  "description": "Reads the active WhatsApp Web conversation or open Gmail thread only when requested and generates context-aware professional replies without ever sending automatically.",
   "permissions": [
     "storage",
     "activeTab"
   ],
   "host_permissions": [
     "https://web.whatsapp.com/*",
+    "https://mail.google.com/*",
     "http://localhost:*/*",
     "http://127.0.0.1:*/*"
   ],
@@ -29,6 +30,21 @@
         "extension/content/whatsapp-input.js",
         "extension/content/floating-panel.js",
         "extension/content/content.js"
+      ],
+      "css": [
+        "extension/content/styles.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "extension/content/gmail-reader.js",
+        "extension/content/gmail-input.js",
+        "extension/content/floating-panel.js",
+        "extension/content/gmail-content.js"
       ],
       "css": [
         "extension/content/styles.css"

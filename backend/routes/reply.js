@@ -64,6 +64,10 @@ function validateAndSanitizePayload(body, config) {
     : config.aiProvider;
   const model = typeof body.model === 'string' ? body.model.trim().slice(0, 120) : '';
   const regenerate = Boolean(body.regenerate);
+  const channel = body.channel === 'gmail' ? 'gmail' : 'whatsapp';
+  const subject = channel === 'gmail' && typeof body.subject === 'string'
+    ? body.subject.replace(/\s+/g, ' ').trim().slice(0, 200)
+    : '';
 
   return {
     messages: sanitizedMessages,
@@ -72,6 +76,8 @@ function validateAndSanitizePayload(body, config) {
     providerName,
     model,
     regenerate,
+    channel,
+    subject,
   };
 }
 
@@ -92,6 +98,8 @@ async function handleGenerateReply(req, res, config, options = {}) {
       style: validated.styleId,
       customInstructions: validated.customInstructions,
       regenerate: validated.regenerate,
+      channel: validated.channel,
+      subject: validated.subject,
     });
 
     const result = await provider.generateReply({

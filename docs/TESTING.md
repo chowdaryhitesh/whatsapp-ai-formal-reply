@@ -20,7 +20,7 @@ npm run build
 # Scan repository (or staged changes with --staged) for secrets
 npm run scan:secrets
 
-# Run all Vitest unit and integration tests (66 tests)
+# Run all Vitest unit and integration tests (73 tests)
 npm test
 
 # Run unit tests only
@@ -29,7 +29,7 @@ npm run test:unit
 # Run backend API integration tests only
 npm run test:integration
 
-# Run Playwright Chromium E2E tests (11 tests)
+# Run Playwright Chromium E2E tests (12 tests)
 npm run test:e2e
 
 # Run full validation, build, secret scan, Vitest, and E2E suite
@@ -45,9 +45,10 @@ npm run test:all
 | Category C — Message Insertion & Draft Protection | `tests/unit/whatsapp-input.test.js` | 10 | 10 | 0 | 0 |
 | Category D — Privacy & Security Guarantees | `tests/unit/security.test.js` | 9 | 9 | 0 | 0 |
 | Category E — User Interface (Popup, Panel & Settings) | `tests/unit/ui.test.js` | 9 | 9 | 0 | 0 |
+| Gmail Reader, Composer & Email Prompt | `tests/unit/gmail.test.js` | 7 | 7 | 0 | 0 |
 | Backend API Integration | `tests/integration/backend-api.test.js` | 8 | 8 | 0 | 0 |
-| Playwright Real-Browser E2E (Chrome 160 + `dist/`) | `tests/e2e/run-e2e.mjs` | 11 | 11 | 0 | 0 |
-| **Total** | | **77** | **77** | **0** | **0** |
+| Playwright Real-Browser E2E (Chrome 160 + `dist/`) | `tests/e2e/run-e2e.mjs` | 12 | 12 | 0 | 0 |
+| **Total** | | **85** | **85** | **0** | **0** |
 
 ## Real-Browser E2E Test Report (`tests/e2e/run-e2e.mjs`)
 
@@ -69,7 +70,7 @@ All browser E2E tests load the built `dist/` MV3 extension into real Google Chro
 
 ## Mock Testing vs. Live Verification
 
-- **Verified via automated mock testing (77/77 passing):** All DOM detection/extraction rules, all 7 reply style prompts, OpenAI/Gemini/Anthropic/Ollama/Custom provider adapters, error/timeout/empty/network handling, draft protection, MV3 manifest validity, secret scanning, backend security controls (CORS, rate limits, auth token, size caps, privacy-safe logging), Shadow DOM UI, and full real-Chrome MV3 extension lifecycle against `tests/fixtures/whatsapp-mock.html`.
+- **Verified via automated mock testing (85/85 passing):** All DOM detection/extraction rules, all 7 reply style prompts, OpenAI/Gemini/Anthropic/Ollama/Custom provider adapters, error/timeout/empty/network handling, draft protection, MV3 manifest validity, secret scanning, backend security controls (CORS, rate limits, auth token, size caps, privacy-safe logging), Shadow DOM UI, and full real-Chrome MV3 extension lifecycle against `tests/fixtures/whatsapp-mock.html`.
 - **Not executed (requires user authentication / external credentials):**
   - **Live `web.whatsapp.com` DOM session:** Testing against your authenticated WhatsApp Web account was intentionally skipped so no automated script touches your personal account or contacts. WhatsApp occasionally updates internal CSS/DOM attributes; selectors in `extension/content/whatsapp-reader.js` and `extension/content/whatsapp-input.js` include multi-selector fallbacks, and live verification should be done manually with a safe test chat without sending unintended messages.
   - **Live paid LLM API calls:** Unit, integration, and E2E tests mock external AI endpoints so tests run deterministically offline without API charges. Live generation works once you add your provider API key to `.env` (or run Ollama locally).

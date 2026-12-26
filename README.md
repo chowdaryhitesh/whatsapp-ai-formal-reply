@@ -1,10 +1,11 @@
 # WhatsApp AI Formal Reply Assistant
 
-A privacy-first **Manifest V3 Chrome Extension** with a configurable multi-provider Node.js AI backend that reads the active WhatsApp Web conversation **only when you click Generate** and drafts context-aware professional replies directly into your message composer—**never sending messages automatically**.
+A privacy-first **Manifest V3 Chrome Extension** with a configurable multi-provider Node.js AI backend that reads the active **WhatsApp Web** conversation or open **Gmail** thread **only when you click Generate** and drafts context-aware professional replies directly into your message composer—**never sending messages automatically**.
 
 ## Features
 
-- **On-Demand Active Chat Reading:** Uses visible WhatsApp Web DOM only (`https://web.whatsapp.com/*`). Never runs unofficial WhatsApp APIs or background scraping.
+- **On-Demand Active Chat & Email Reading:** Uses visible DOM only on `https://web.whatsapp.com/*` and `https://mail.google.com/*`. Never uses unofficial WhatsApp APIs, Google OAuth, or background scraping.
+- **Gmail Reply Email Generation:** Reads the open Gmail thread (stripping quoted trails and signatures), includes thread subject context, drafts polished email replies with all 7 styles, inserts safely into Gmail's compose box (with draft protection and single-insert logic), and clears stale drafts on thread switch.
 - **Smart Message Extraction:** Identifies incoming and outgoing messages in chronological order, extracts the latest 20 relevant text messages (configurable 1–50), strips quotes/timestamps/reaction pills/deleted notices/media-only bubbles, deduplicates messages, and preserves emojis.
 - **7 Professional Reply Styles:**
   1. **Highly Formal**
@@ -152,7 +153,7 @@ This validates `manifest.json`, copies only extension files into `dist/`, syntax
 4. Select the built `dist/` directory inside `whatsapp-ai-formal-reply/`.
 5. (Optional) Pin **WhatsApp AI Formal Reply** to the Chrome toolbar.
 6. Open the extension's **Settings & AI Configuration** page, confirm the backend URL (`http://127.0.0.1:8787`), and click **Test Backend Connection**.
-7. Open `https://web.whatsapp.com`, select a conversation, pick a reply style, and click **Generate Formal Reply**.
+7. Open `https://web.whatsapp.com` (select a chat) **or** `https://mail.google.com` (open an email thread), pick a reply style, and click **Generate Formal Reply** / **Generate Reply Email**. For Gmail, click **Reply** in Gmail first before clicking **Insert into Gmail**.
 
 ## Running Tests
 

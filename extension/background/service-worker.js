@@ -205,12 +205,21 @@
       throw err;
     }
 
+    const channel = payload.channel === 'gmail' ? 'gmail' : 'whatsapp';
+    const subject = channel === 'gmail'
+      ? String(payload.subject || '').replace(/\s+/g, ' ').trim().slice(0, 200)
+      : '';
+
     const bodyObj = {
       messages: sanitizedMessages,
       style,
       customInstructions,
       regenerate: Boolean(payload.regenerate),
+      channel,
     };
+    if (subject) {
+      bodyObj.subject = subject;
+    }
     if (settings.providerPreference && settings.providerPreference !== 'auto') {
       bodyObj.provider = settings.providerPreference;
     }

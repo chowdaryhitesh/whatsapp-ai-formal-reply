@@ -51,11 +51,21 @@ describe('Category D — Privacy & Security Guarantees', () => {
     const observerBody = readerSrc.slice(observerFnStart);
     expect(observerBody).not.toContain('extractMessages(');
 
+    const gmailReaderSrc = fs.readFileSync(path.join(ROOT, 'extension/content/gmail-reader.js'), 'utf8');
+    const gmailObsStart = gmailReaderSrc.indexOf('function createGmailObserver');
+    expect(gmailReaderSrc.slice(gmailObsStart)).not.toContain('extractGmailMessages(');
+
     const contentSrc = fs.readFileSync(path.join(ROOT, 'extension/content/content.js'), 'utf8');
     const initFnStart = contentSrc.indexOf('async function init()');
     const initBody = contentSrc.slice(initFnStart);
     expect(initBody).not.toContain('extractMessages(');
     expect(initBody).not.toContain('GENERATE_REPLY');
+
+    const gmailContentSrc = fs.readFileSync(path.join(ROOT, 'extension/content/gmail-content.js'), 'utf8');
+    const gmailInitStart = gmailContentSrc.indexOf('async function init()');
+    const gmailInitBody = gmailContentSrc.slice(gmailInitStart);
+    expect(gmailInitBody).not.toContain('extractGmailMessages(');
+    expect(gmailInitBody).not.toContain('GENERATE_REPLY');
   });
 
   it('4. does not request broad permissions or access unrelated tabs', () => {
@@ -67,7 +77,9 @@ describe('Category D — Privacy & Security Guarantees', () => {
     expect(manifest.host_permissions).not.toContain('*://*/*');
 
     const popupSrc = fs.readFileSync(path.join(ROOT, 'extension/popup/popup.js'), 'utf8');
-    expect(popupSrc).toContain("url: 'https://web.whatsapp.com/*'");
+    expect(popupSrc).toContain("https://web.whatsapp.com/*");
+    expect(popupSrc).toContain("https://mail.google.com/*");
+    expect(popupSrc).not.toContain('<all_urls>');
   });
 
   it('5. contains zero automatic message-sending calls in extension code', () => {
@@ -77,6 +89,8 @@ describe('Category D — Privacy & Security Guarantees', () => {
     }
     const inputSrc = fs.readFileSync(path.join(ROOT, 'extension/content/whatsapp-input.js'), 'utf8');
     expect(inputSrc).not.toMatch(/querySelector\([^)]*send/i);
+    const gmailInputSrc = fs.readFileSync(path.join(ROOT, 'extension/content/gmail-input.js'), 'utf8');
+    expect(gmailInputSrc).not.toMatch(/querySelector\([^)]*send/i);
   });
 
   it('6. contains no console.log statements that could leak conversation text', () => {

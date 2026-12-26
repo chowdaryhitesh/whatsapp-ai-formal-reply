@@ -421,6 +421,17 @@
 
     const styles = Array.isArray(options.styles) && options.styles.length > 0 ? options.styles : DEFAULT_STYLES;
     const callbacks = options.callbacks || {};
+    const labels = {
+      fabText: 'AI Formal Reply',
+      title: 'Formal Reply Assistant',
+      waitingText: 'Waiting for active chat',
+      privacyText: 'Reads the active conversation only when you click Generate. Sends anonymized turns to your configured AI backend. Never auto-sends.',
+      generateText: 'Generate Formal Reply',
+      insertText: 'Insert into WhatsApp',
+      editorPlaceholder: 'Your generated reply will appear here. Review and edit before inserting.',
+      activePrefix: 'Active',
+      ...(options.labels || {}),
+    };
 
     let currentTheme = options.theme || 'dark';
     let collapsed = Boolean(options.collapsed);
@@ -632,9 +643,9 @@
     function setConversationState(info) {
       if (info && info.active) {
         // Show only transient label locally inside Shadow DOM; never sent or logged.
-        els.chatStatus.textContent = info.title ? `Active: ${info.title}` : 'Active conversation detected';
+        els.chatStatus.textContent = info.title ? `${labels.activePrefix}: ${info.title}` : 'Active conversation detected';
       } else {
-        els.chatStatus.textContent = 'Select a WhatsApp chat to begin';
+        els.chatStatus.textContent = labels.waitingText;
       }
     }
 
@@ -660,7 +671,19 @@
 
     function setCollapsed(nextCollapsed) {
       collapsed = Boolean(nextCollapsed);
-      syncCollapseState();
+      // Apply customizable channel labels safely via textContent (supports WhatsApp Web & Gmail).
+    const fabSpan = fab.querySelectorAll('span')[1];
+    if (fabSpan) fabSpan.textContent = labels.fabText;
+    const titleEl = panel.querySelector('.waai-title');
+    if (titleEl) titleEl.textContent = labels.title;
+    els.chatStatus.textContent = labels.waitingText;
+    const privacySpans = panel.querySelectorAll('[data-role="privacy-indicator"] span');
+    if (privacySpans[1]) privacySpans[1].textContent = labels.privacyText;
+    els.generateBtn.textContent = labels.generateText;
+    els.insertBtn.textContent = labels.insertText;
+    els.editor.placeholder = labels.editorPlaceholder;
+
+    syncCollapseState();
     }
 
     // Event bindings
@@ -727,6 +750,18 @@
       hideDraftConfirm();
       setStatus('Existing draft preserved.');
     });
+
+    // Apply customizable channel labels safely via textContent (supports WhatsApp Web & Gmail).
+    const fabSpan = fab.querySelectorAll('span')[1];
+    if (fabSpan) fabSpan.textContent = labels.fabText;
+    const titleEl = panel.querySelector('.waai-title');
+    if (titleEl) titleEl.textContent = labels.title;
+    els.chatStatus.textContent = labels.waitingText;
+    const privacySpans = panel.querySelectorAll('[data-role="privacy-indicator"] span');
+    if (privacySpans[1]) privacySpans[1].textContent = labels.privacyText;
+    els.generateBtn.textContent = labels.generateText;
+    els.insertBtn.textContent = labels.insertText;
+    els.editor.placeholder = labels.editorPlaceholder;
 
     syncCollapseState();
     syncThemeIcon();

@@ -13,6 +13,7 @@ const { MOCK_STYLE_REPLIES } = require('../fixtures/conversations');
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DIST = path.join(ROOT, 'dist');
 const MOCK_HTML = fs.readFileSync(path.join(ROOT, 'tests/fixtures/whatsapp-mock.html'), 'utf8');
+const GMAIL_MOCK_HTML = fs.readFileSync(path.join(ROOT, 'tests/fixtures/gmail-mock.html'), 'utf8');
 const RESULTS_DIR = path.join(ROOT, 'test-results');
 
 const CHROME_CANDIDATES = [
@@ -331,7 +332,58 @@ async function main() {
       bobStatus.includes('Bob') && (await editor.inputValue()) === ''
     );
 
-    // 10. Verify backend logs never recorded conversation text
+    // 10. Gmail E2E verification via mocked https://mail.google.com/** route
+    const gmailPage = await context.newPage();
+    await gmailPage.route('https://mail.google.com/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: GMAIL_MOCK_HTML,
+      });
+    });
+
+    const reqCountBeforeGmail = mockProvider.getRequestCount();
+    await gmailPage.goto('https://mail.google.com/mail/u/0/#inbox/thread1001', { waitUntil: 'domcontentloaded' });
+    await gmailPage.waitForSelector('#wa-ai-formal-reply-host', { timeout: 10000 });
+    await gmailPage.waitForTimeout(300);
+
+    const gmailHost = gmailPage.locator('#wa-ai-formal-reply-host');
+    const gmailHostCount = await gmailHost.count();
+    const gmailNoPreUpload = mockProvider.getRequestCount() === reqCountBeforeGmail;
+    await gmailHost.locator('[data-action="generate"]').click();
+    await gmailPage.waitForFunction(() => {
+      const host = document.getElementById('wa-ai-formal-reply-host');
+      const ed = host?.shadowRoot?.querySelector('[data-role="reply-editor"]');
+      return ed && ed.value.trim().length > 0;
+    }, { timeout: 10000 });
+
+    const gmailSentPayload = JSON.stringify(mockProvider.getLastBody());
+    await gmailHost.locator('[data-action="insert"]').click();
+    await gmailPage.waitForTimeout(150);
+    const gmailComposerText = await gmailPage.locator('[aria-label="Message Body"]').innerText();
+    const gmailSendClicks = await gmailPage.evaluate(() => window.__gmailSendClicks);
+    await gmailPage.click('#switch-thread-btn');
+    await gmailPage.waitForFunction(() => {
+      const host = document.getElementById('wa-ai-formal-reply-host');
+      const status = host?.shadowRoot?.querySelector('[data-role="chat-status"]');
+      const ed = host?.shadowRoot?.querySelector('[data-role="reply-editor"]');
+      return status && status.textContent.includes('Invoice Follow-up') && ed && ed.value === '';
+    }, { timeout: 5000 });
+
+    await gmailPage.screenshot({ path: path.join(RESULTS_DIR, 'e2e-gmail-dark.png') });
+    record(
+      'Gmail Thread Extraction, Reply Insert & Switch',
+      'Panel injects once on mail.google.com, reads thread on click only, inserts once with 0 sends, and resets on thread switch',
+      `hostCount=${gmailHostCount}, noPreUpload=${gmailNoPreUpload}, sendClicks=${gmailSendClicks}, hasSubject=${gmailSentPayload.includes('Q4 Project Review Meeting')}`,
+      gmailHostCount === 1 &&
+        gmailNoPreUpload &&
+        gmailSentPayload.includes('Q4 Project Review Meeting') &&
+        !gmailSentPayload.includes('old quoted email trail') &&
+        gmailComposerText.trim().length > 0 &&
+        gmailSendClicks === 0
+    );
+
+    // 11. Verify backend logs never recorded conversation text
     const logText = JSON.stringify(backendLogs);
     const leaked = logText.includes('Can you send me the project update') || logText.includes('Alice') || logText.includes('Certainly');
     record(

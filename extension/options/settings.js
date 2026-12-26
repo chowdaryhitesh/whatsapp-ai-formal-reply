@@ -122,7 +122,7 @@
   async function notifyWhatsAppTabs(settings) {
     if (typeof chrome === 'undefined' || !chrome.tabs?.query) return;
     try {
-      const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' });
+      const tabs = await chrome.tabs.query({ url: ['https://web.whatsapp.com/*', 'https://mail.google.com/*'] });
       for (const tab of tabs) {
         if (typeof tab.id === 'number') {
           chrome.tabs.sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings }, () => {
