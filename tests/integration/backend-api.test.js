@@ -227,4 +227,50 @@ describe('Backend API Integration Tests', () => {
     });
     expect(eRes.status).toBe(502);
   });
+
+  it('serves the installable Android PWA with strict CSP and blocks path traversal', async () => {
+    const { baseUrl } = await startTestServer();
+
+    const htmlRes = await fetch(`${baseUrl}/`);
+    const html = await htmlRes.text();
+    expect(htmlRes.status).toBe(200);
+    expect(htmlRes.headers.get('content-type')).toContain('text/html');
+    expect(htmlRes.headers.get('content-security-policy')).toContain("script-src 'self'");
+    expect(htmlRes.headers.get('content-security-policy')).not.toContain('unsafe-inline');
+    expect(html).toContain('manifest.webmanifest');
+
+    const manifestRes = await fetch(`${baseUrl}/manifest.webmanifest`);
+    const manifest = await manifestRes.json();
+    expect(manifestRes.status).toBe(200);
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.share_target?.params?.text).toBe('text');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(2);
+
+    const swRes = await fetch(`${baseUrl}/sw.js`);
+    const swText = await swRes.text();
+    expect(swRes.status).toBe(200);
+    expect(swText).toContain("url.pathname.startsWith('/api/')");
+
+    const traversal = await fetch(`${baseUrl}/../.env`);
+    expect(traversal.status).toBe(404);
+
+    // Same-origin POST from the hosted PWA must work even when ALLOWED_ORIGINS only lists chrome-extension://*
+    const pwaHostSrv = await startTestServer({
+      env: { ALLOWED_ORIGINS: 'chrome-extension://*' },
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: 'Same-origin reply ok.' } }] }),
+      }),
+    });
+    const sameOriginRes = await fetch(`${pwaHostSrv.baseUrl}/api/generate-reply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: pwaHostSrv.baseUrl,
+      },
+      body: JSON.stringify({ messages: PROJECT_UPDATE_CONVERSATION, style: 'professional' }),
+    });
+    expect(sameOriginRes.status).toBe(200);
+  });
 });

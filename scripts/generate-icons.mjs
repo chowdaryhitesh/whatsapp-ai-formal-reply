@@ -3,7 +3,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const ASSETS_DIR = path.resolve('extension/assets');
+const PWA_ICONS_DIR = path.resolve('backend/public/icons');
 const SIZES = [16, 32, 48, 128];
+const PWA_SIZES = [192, 512];
 
 function crc32(buf) {
   let c = 0xffffffff;
@@ -145,6 +147,13 @@ function renderIcon(size) {
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 for (const size of SIZES) {
   const outPath = path.join(ASSETS_DIR, `icon-${size}.png`);
+  fs.writeFileSync(outPath, renderIcon(size));
+  console.log(`Generated ${outPath}`);
+}
+
+fs.mkdirSync(PWA_ICONS_DIR, { recursive: true });
+for (const size of PWA_SIZES) {
+  const outPath = path.join(PWA_ICONS_DIR, `icon-${size}.png`);
   fs.writeFileSync(outPath, renderIcon(size));
   console.log(`Generated ${outPath}`);
 }

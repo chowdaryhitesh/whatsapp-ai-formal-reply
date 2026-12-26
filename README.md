@@ -154,6 +154,19 @@ This validates `manifest.json`, copies only extension files into `dist/`, syntax
 6. Open the extension's **Settings & AI Configuration** page, confirm the backend URL (`http://127.0.0.1:8787`), and click **Test Backend Connection**.
 7. Open `https://web.whatsapp.com`, select a conversation, pick a reply style, and click **Generate Formal Reply**.
 
+## Android & Mobile Setup (Installable PWA)
+
+The backend server also hosts a mobile-first **Progressive Web App (PWA)** at `/` with **Android Web Share Target** support — no sideloading, no API keys on the phone, and works directly alongside the native WhatsApp app:
+
+1. **Deploy the backend once over HTTPS** (e.g., Render Blueprint via `render.yaml`, Railway, Fly.io, or Cloud Run) with your `GEMINI_API_KEY` (or another provider key) set in the host's environment variables. Note the auto-generated `BACKEND_AUTH_TOKEN`.
+2. **Open your HTTPS URL in Chrome on Android** (or Safari on iPhone).
+3. Tap **Install** (or Chrome menu **⋮ → Add to Home screen / Install app**).
+4. Use it in either of two ways:
+   - **Share Sheet (fastest):** In WhatsApp, select the message → **Share → Formal Reply** (the incoming message pre-fills automatically).
+   - **Copy & Paste:** Copy the message → open **Formal Reply** → tap **Paste**.
+5. Pick one of the 7 reply styles → tap **Generate Formal Reply** → tap **Copy Reply** → tap **Open WhatsApp** and paste/send manually.
+6. *(Remote server only)* Open **Backend Access Token** once and paste your server's `BACKEND_AUTH_TOKEN` (never your AI API key).
+
 ## Running Tests
 
 ```bash

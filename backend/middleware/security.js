@@ -23,9 +23,22 @@ function setSecurityHeaders(res) {
   res.setHeader('Content-Security-Policy', "default-src 'none'");
 }
 
+function isSameOrigin(origin, hostHeader) {
+  if (!origin || !hostHeader) return false;
+  try {
+    const parsed = new URL(origin);
+    return parsed.host.toLowerCase() === String(hostHeader).toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 function applyCors(req, res, allowedOrigins) {
   const origin = req.headers.origin;
   if (!origin) return true;
+  if (isSameOrigin(origin, req.headers.host)) {
+    return true;
+  }
   if (!matchesOrigin(origin, allowedOrigins)) {
     return false;
   }
