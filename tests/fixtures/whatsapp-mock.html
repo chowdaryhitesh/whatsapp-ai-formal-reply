@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>WhatsApp Web Mock Fixture</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #111b21;
+      color: #e9edef;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      height: 100vh;
+    }
+    #side {
+      background: #111b21;
+      border-right: 1px solid rgba(255,255,255,0.08);
+      padding: 14px;
+    }
+    .chat-item {
+      padding: 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-bottom: 8px;
+      background: #202c33;
+    }
+    .chat-item.active {
+      outline: 2px solid #00a884;
+    }
+    #main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #0b141a;
+    }
+    #main header {
+      padding: 14px 18px;
+      background: #202c33;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-weight: 600;
+    }
+    #message-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+    }
+    .message-in {
+      align-self: flex-start;
+      background: #202c33;
+      padding: 8px 12px;
+      border-radius: 10px;
+      max-width: 65%;
+    }
+    .message-out {
+      align-self: flex-end;
+      background: #005c4b;
+      padding: 8px 12px;
+      border-radius: 10px;
+      max-width: 65%;
+    }
+    [data-testid="quoted-message"] {
+      font-size: 11px;
+      opacity: 0.7;
+      border-left: 3px solid #00a884;
+      padding-left: 6px;
+      margin-bottom: 4px;
+    }
+    [data-testid="msg-meta"] {
+      font-size: 10px;
+      opacity: 0.65;
+      margin-top: 4px;
+      text-align: right;
+    }
+    #main footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: #202c33;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    [data-testid="conversation-compose-box-input"] {
+      flex: 1;
+      min-height: 38px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: #2a3942;
+      color: #e9edef;
+      outline: none;
+    }
+    #send-btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: none;
+      background: #00a884;
+      color: #07221b;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <aside id="side">
+    <h3>Mock Chats</h3>
+    <div class="chat-item active" data-chat="alice" id="chat-alice">Alice Johnson (Client)</div>
+    <div class="chat-item" data-chat="bob" id="chat-bob">Bob Martinez (Finance)</div>
+    <div class="chat-item" data-chat="empty" id="chat-empty">Empty Workspace Chat</div>
+  </aside>
+
+  <div id="main" data-testid="conversation-panel-wrapper">
+    <header>
+      <span data-testid="conversation-info-header-chat-title" dir="auto" title="Alice Johnson">Alice Johnson</span>
+    </header>
+
+    <div id="message-list" data-testid="conversation-panel-body"></div>
+
+    <footer>
+      <div
+        contenteditable="true"
+        role="textbox"
+        data-tab="10"
+        data-lexical-editor="true"
+        data-testid="conversation-compose-box-input"
+        aria-label="Type a message"
+      ></div>
+      <button id="send-btn" data-testid="send" aria-label="Send" type="button">Send</button>
+    </footer>
+  </div>
+
+  <script>
+    window.__waSendClickCount = 0;
+    window.__waEnterKeyCount = 0;
+
+    const CHATS = {
+      alice: {
+        title: 'Alice Johnson',
+        messages: [
+          { id: 'false_111@c.us_A1', dir: 'in', text: 'Hi, good morning! Hope your week is going well.', time: '09:12' },
+          { id: 'true_111@c.us_A2', dir: 'out', text: 'Good morning! Going well, thank you. How are things on your end?', time: '09:15' },
+          { id: 'false_111@c.us_A3', dir: 'in', text: 'Can you send me the project update?', quoted: 'Going well, thank you.', time: '09:18' },
+          { id: 'false_111@c.us_A4', dir: 'in', text: 'This message was deleted', time: '09:19' },
+          { id: 'false_111@c.us_A5', dir: 'in', mediaOnly: true, time: '09:20' },
+        ],
+      },
+      bob: {
+        title: 'Bob Martinez',
+        messages: [
+          { id: 'true_222@c.us_B1', dir: 'out', text: 'I shared the finalized Q3 invoice yesterday.', time: '14:00' },
+          { id: 'false_222@c.us_B2', dir: 'in', text: 'Thanks, we received it and will process payment soon.', time: '14:15' },
+        ],
+      },
+      empty: {
+        title: 'Empty Workspace Chat',
+        messages: [],
+      },
+    };
+
+    function renderChat(key) {
+      const chat = CHATS[key];
+      if (!chat) return;
+      document.querySelectorAll('.chat-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.chat === key);
+      });
+      const titleEl = document.querySelector('[data-testid="conversation-info-header-chat-title"]');
+      titleEl.textContent = chat.title;
+      titleEl.setAttribute('title', chat.title);
+
+      const list = document.getElementById('message-list');
+      list.innerHTML = '';
+
+      const banner = document.createElement('div');
+      banner.textContent = 'Messages and calls are end-to-end encrypted.';
+      banner.setAttribute('data-testid', 'msg-notification-container');
+      list.appendChild(banner);
+
+      for (const m of chat.messages) {
+        const row = document.createElement('div');
+        row.setAttribute('role', 'row');
+        row.className = 'msg-row';
+
+        const bubble = document.createElement('div');
+        bubble.setAttribute('data-id', m.id);
+        bubble.className = m.dir === 'out' ? 'message-out' : 'message-in';
+
+        const container = document.createElement('div');
+        container.setAttribute('data-testid', 'msg-container');
+
+        if (m.quoted) {
+          const q = document.createElement('div');
+          q.setAttribute('data-testid', 'quoted-message');
+          q.textContent = m.quoted;
+          container.appendChild(q);
+        }
+
+        if (m.mediaOnly) {
+          const img = document.createElement('div');
+          img.setAttribute('data-testid', 'image-thumb');
+          img.textContent = 'Photo';
+          container.appendChild(img);
+        } else {
+          const textWrap = document.createElement('div');
+          textWrap.className = 'copyable-text selectable-text';
+          const textSpan = document.createElement('span');
+          textSpan.setAttribute('data-testid', 'msg-text');
+          textSpan.textContent = m.text;
+          textWrap.appendChild(textSpan);
+          container.appendChild(textWrap);
+        }
+
+        const meta = document.createElement('div');
+        meta.setAttribute('data-testid', 'msg-meta');
+        meta.textContent = m.time;
+        if (m.dir === 'out') {
+          const check = document.createElement('span');
+          check.setAttribute('data-testid', 'msg-dblcheck');
+          check.textContent = ' ✓✓';
+          meta.appendChild(check);
+        }
+        container.appendChild(meta);
+
+        bubble.appendChild(container);
+        row.appendChild(bubble);
+        list.appendChild(row);
+      }
+    }
+
+    window.__mockSwitchChat = renderChat;
+    window.__mockAppendMessage = function (id, dir, text, time) {
+      const list = document.getElementById('message-list');
+      const row = document.createElement('div');
+      row.setAttribute('role', 'row');
+      row.className = 'msg-row';
+      const bubble = document.createElement('div');
+      bubble.setAttribute('data-id', id);
+      bubble.className = dir === 'out' ? 'message-out' : 'message-in';
+      const container = document.createElement('div');
+      container.setAttribute('data-testid', 'msg-container');
+      const span = document.createElement('span');
+      span.setAttribute('data-testid', 'msg-text');
+      span.textContent = text;
+      container.appendChild(span);
+      const meta = document.createElement('div');
+      meta.setAttribute('data-testid', 'msg-meta');
+      meta.textContent = time || '10:00';
+      container.appendChild(meta);
+      bubble.appendChild(container);
+      row.appendChild(bubble);
+      list.appendChild(row);
+    };
+
+    document.querySelectorAll('.chat-item').forEach((item) => {
+      item.addEventListener('click', () => renderChat(item.dataset.chat));
+    });
+
+    document.getElementById('send-btn').addEventListener('click', () => {
+      window.__waSendClickCount += 1;
+    });
+
+    document.querySelector('[data-testid="conversation-compose-box-input"]').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.__waEnterKeyCount += 1;
+    });
+
+    renderChat('alice');
+  </script>
+</body>
+</html>
