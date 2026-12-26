@@ -227,4 +227,70 @@ describe('Backend API Integration Tests', () => {
     });
     expect(eRes.status).toBe(502);
   });
+
+  it('rejects invalid model override with 400 and accepts valid model + case-insensitive bearer token', async () => {
+    const { baseUrl } = await startTestServer({
+      env: { BACKEND_AUTH_TOKEN: 'integration-secret-token' },
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: 'Validated reply.' } }] }),
+      }),
+    });
+
+    const lowercaseBearer = ['bearer', 'integration-secret-token'].join(' ');
+    const badModel = await fetch(`${baseUrl}/api/generate-reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: lowercaseBearer },
+      body: JSON.stringify({
+        messages: PROJECT_UPDATE_CONVERSATION,
+        style: 'professional',
+        model: 'bad model; rm -rf /',
+      }),
+    });
+    expect(badModel.status).toBe(400);
+    expect((await badModel.json()).code).toBe('INVALID_MODEL');
+
+    const okModel = await fetch(`${baseUrl}/api/generate-reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: lowercaseBearer },
+      body: JSON.stringify({
+        messages: PROJECT_UPDATE_CONVERSATION,
+        style: 'professional',
+        model: 'openai/gpt-4o-mini:latest',
+      }),
+    });
+    expect(okModel.status).toBe(200);
+  });
+
+  it('respects TRUST_PROXY for X-Forwarded-For rate-limit bucketing', async () => {
+    const trusted = await startTestServer({
+      env: { TRUST_PROXY: 'true', RATE_LIMIT_MAX_REQUESTS: '1', RATE_LIMIT_WINDOW_MS: '60000' },
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: 'Ok.' } }] }),
+      }),
+    });
+
+    const payload = JSON.stringify({ messages: PROJECT_UPDATE_CONVERSATION, style: 'short_direct' });
+    const ip1 = await fetch(`${trusted.baseUrl}/api/generate-reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.1, 10.0.0.1' },
+      body: payload,
+    });
+    const ip2 = await fetch(`${trusted.baseUrl}/api/generate-reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.2, 10.0.0.1' },
+      body: payload,
+    });
+    const ip1Again = await fetch(`${trusted.baseUrl}/api/generate-reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.1, 10.0.0.1' },
+      body: payload,
+    });
+    expect(ip1.status).toBe(200);
+    expect(ip2.status).toBe(200);
+    expect(ip1Again.status).toBe(429);
+  });
 });

@@ -26,7 +26,7 @@ function createApp(options = {}) {
     const startedAt = Date.now();
     let pathname = '/';
     try {
-      pathname = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`).pathname;
+      pathname = new URL(req.url || '/', 'http://localhost').pathname;
     } catch {
       pathname = '/';
     }
@@ -65,7 +65,13 @@ function createApp(options = {}) {
         return;
       }
 
-      const clientKey = req.socket?.remoteAddress || 'local';
+      let clientKey = req.socket?.remoteAddress || 'local';
+      if (config.trustProxy) {
+        const forwarded = req.headers['x-forwarded-for'];
+        if (typeof forwarded === 'string' && forwarded.trim()) {
+          clientKey = forwarded.split(',')[0].trim();
+        }
+      }
       const limit = checkLimit(clientKey);
       if (!limit.allowed) {
         res.setHeader('Retry-After', String(limit.retryAfterSec));

@@ -28,6 +28,7 @@
 
   let panel = null;
   let observer = null;
+  let sendInFlight = false;
 
   function sendRuntimeMessage(message) {
     return new Promise((resolve) => {
@@ -73,10 +74,8 @@
   }
 
   async function handleGenerate({ style, customInstructions, regenerate }) {
-    const latestSettingsRes = await sendRuntimeMessage({ type: 'GET_SETTINGS' });
-    if (latestSettingsRes.ok && latestSettingsRes.settings) {
-      settings = { ...settings, ...latestSettingsRes.settings };
-    }
+    if (sendInFlight) return;
+    sendInFlight = true;
 
     let extraction = null;
     let payloadMessages = null;
@@ -84,11 +83,18 @@
     panel.setLoading(true, regenerate ? 'Regenerating reply email...' : 'Reading open email thread...');
 
     try {
+      const latestSettingsRes = await sendRuntimeMessage({ type: 'GET_SETTINGS' });
+      if (latestSettingsRes.ok && latestSettingsRes.settings) {
+        settings = { ...settings, ...latestSettingsRes.settings };
+      }
+
       extraction = extractGmailMessages(document, { limit: settings.messageLimit || 20, location: window.location });
       if (!extraction.active) {
         panel.setError('No open Gmail thread detected. Open an email conversation first.');
         return;
       }
+
+      const initialThreadId = extraction.conversationId || getGmailThreadInfo(document, window.location).id;
 
       payloadMessages = sanitizeForTransmission(extraction.messages, settings.messageLimit || 20);
       if (payloadMessages.length === 0) {
@@ -109,6 +115,12 @@
         },
       });
 
+      const threadAfterGenerate = getGmailThreadInfo(document, window.location).id;
+      if (!initialThreadId || threadAfterGenerate !== initialThreadId) {
+        panel.setStatus('Email thread changed while generating — reply discarded.');
+        return;
+      }
+
       if (!response.ok) {
         panel.setError(response.error || 'Could not generate a reply email. Please try again.');
         return;
@@ -126,6 +138,7 @@
       payloadMessages = null;
       if (extraction?.messages) extraction.messages.length = 0;
       extraction = null;
+      sendInFlight = false;
       panel.setLoading(false);
     }
   }
@@ -138,6 +151,10 @@
     });
 
     if (result.ok) {
+      if (result.pending) {
+        panel.setStatus('Draft pasted — please verify in Gmail before sending.');
+        return;
+      }
       panel.setStatus(
         result.mode === 'append'
           ? 'Reply appended to Gmail draft. Review and click Send manually.'
@@ -167,6 +184,7 @@
       customInstructionsDefault: settings.customInstructionsDefault,
       collapsed: settings.panelCollapsedByDefault,
       labels: {
+        ariaLabel: 'Gmail AI Formal Email Reply Assistant',
         fabText: 'AI Email Reply',
         title: 'Formal Email Reply',
         waitingText: 'Open an email thread to begin',

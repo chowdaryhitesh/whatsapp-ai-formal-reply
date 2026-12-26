@@ -13,7 +13,9 @@ function createGeminiProvider(providerConfig) {
   const apiKey = providerConfig.apiKey || '';
   const baseUrl = providerConfig.baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
   const defaultModel = providerConfig.model || 'gemini-3.5-flash-lite';
-  const fallbackModel = String(providerConfig.fallbackModel || 'gemini-3.1-flash-lite').trim();
+  const fallbackModel = providerConfig.fallbackModel === undefined
+    ? 'gemini-3.1-flash-lite'
+    : String(providerConfig.fallbackModel || '').trim();
 
   async function callModel(targetModel, { systemPrompt, userPrompt, regenerate, timeoutMs, fetchImpl }) {
     const url = `${baseUrl}/models/${encodeURIComponent(targetModel)}:generateContent`;
@@ -71,14 +73,21 @@ function createGeminiProvider(providerConfig) {
         candidates.push(fallbackModel);
       }
 
-      const attemptTimeoutMs = candidates.length > 1
-        ? Math.min(Number(timeoutMs) || 25000, 10000)
-        : (Number(timeoutMs) || 25000);
+      const totalBudgetMs = Math.max(1000, Math.min(Number(timeoutMs) || 25000, 60000));
+      const deadline = Date.now() + totalBudgetMs;
+      const perAttemptCap = candidates.length > 1
+        ? Math.min(totalBudgetMs, 10000)
+        : totalBudgetMs;
 
       let lastErr = null;
       for (const candidateModel of candidates) {
         const isLastModel = candidateModel === candidates[candidates.length - 1];
         for (let attempt = 0; attempt <= delays.length; attempt++) {
+          const remainingMs = deadline - Date.now();
+          if (remainingMs <= 0) {
+            throw lastErr || new ProviderError('AI provider request timed out.', 'PROVIDER_TIMEOUT', 504);
+          }
+          const attemptTimeoutMs = Math.max(1, Math.min(perAttemptCap, remainingMs));
           try {
             return await callModel(candidateModel, {
               systemPrompt,
@@ -95,7 +104,12 @@ function createGeminiProvider(providerConfig) {
             // On timeout, fail over immediately to the fallback model instead of stalling on the same one.
             if (isTimeout && !isLastModel) break;
             if (!isTimeout && attempt < delays.length) {
-              await sleep(delays[attempt]);
+              const budgetLeft = Math.max(0, deadline - Date.now());
+              const delayMs = Math.max(0, Number(delays[attempt]) || 0);
+              if (delayMs > 0 && delayMs >= budgetLeft) {
+                break;
+              }
+              if (delayMs > 0) await sleep(delayMs);
               continue;
             }
             if (isTimeout) break;

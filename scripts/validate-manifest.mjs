@@ -56,6 +56,11 @@ for (const host of manifest.host_permissions || []) {
     errors.push(`Broad host_permission disallowed by project security policy: ${host}`);
   }
 }
+for (const host of manifest.optional_host_permissions || []) {
+  if (host === '<all_urls>' || host === '*://*/*' || host === 'http://*/*') {
+    errors.push(`Broad or insecure optional_host_permission disallowed by project security policy: ${host}`);
+  }
+}
 
 // Verify background service worker
 if (manifest.background?.service_worker) {

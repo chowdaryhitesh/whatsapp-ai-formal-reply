@@ -43,20 +43,29 @@ function buildWindowsVbs() {
   ].join('\r\n');
 }
 
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 function buildMacPlist() {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>${APP_ID}</string>
+  <string>${escapeXml(APP_ID)}</string>
   <key>ProgramArguments</key>
   <array>
-    <string>${NODE_BIN}</string>
-    <string>${SERVER_SCRIPT}</string>
+    <string>${escapeXml(NODE_BIN)}</string>
+    <string>${escapeXml(SERVER_SCRIPT)}</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>${ROOT}</string>
+  <string>${escapeXml(ROOT)}</string>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
@@ -134,7 +143,7 @@ async function install() {
 
   if (process.platform === 'darwin') {
     fs.writeFileSync(target, buildMacPlist(), 'utf8');
-    execFileSync('launchctl', ['unload', target], { stdio: 'ignore' });
+    try { execFileSync('launchctl', ['unload', target], { stdio: 'ignore' }); } catch {}
     execFileSync('launchctl', ['load', '-w', target], { stdio: 'inherit' });
     console.log(`Installed macOS LaunchAgent:\n  ${target}`);
     return;

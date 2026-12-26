@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const worker = require('../../extension/background/service-worker');
 const { isPlaceholderKey } = require('../../backend/config');
+const { matchesOrigin, checkAuthToken } = require('../../backend/middleware/security');
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -136,5 +137,107 @@ describe('Category D — Privacy & Security Guarantees', () => {
     expect(csp).toContain("script-src 'self'");
     expect(csp).not.toContain('unsafe-eval');
     expect(csp).not.toContain('unsafe-inline');
+  });
+
+  it('prevents matchesOrigin suffix bypass and validates Bearer token safely', () => {
+    expect(matchesOrigin('https://example.com.evil.com', ['https://example.com*'])).toBe(false);
+    expect(matchesOrigin('https://example.com', ['https://example.com*'])).toBe(true);
+    expect(matchesOrigin('https://example.com', ['https://example.com/*'])).toBe(true);
+    expect(matchesOrigin('http://127.0.0.1:8787', ['http://127.0.0.1:*'])).toBe(true);
+    expect(matchesOrigin('http://127.0.0.1.evil.com:8787', ['http://127.0.0.1:*'])).toBe(false);
+    expect(matchesOrigin('chrome-extension://abcdefghijklmnop', ['chrome-extension://*'])).toBe(true);
+    expect(matchesOrigin('chrome-extension://bad.host/path', ['chrome-extension://*'])).toBe(false);
+
+    const token = 'super-secret-backend-token';
+    expect(checkAuthToken({ headers: { authorization: `bearer ${token}` } }, token)).toBe(true);
+    expect(checkAuthToken({ headers: { authorization: `BEARER ${token}` } }, token)).toBe(true);
+    expect(checkAuthToken({ headers: { authorization: 'Bearer short' } }, token)).toBe(false);
+    expect(checkAuthToken({ headers: { authorization: `Basic ${token}` } }, token)).toBe(false);
+  });
+
+  it('supports IPv6 loopback URLs and preserves explicit empty customInstructions', async () => {
+    expect(worker.normalizeBackendUrl('http://[::1]:8787/')).toBe('http://[::1]:8787');
+
+    let capturedBody = null;
+    await worker.requestReplyGeneration(
+      {
+        userInitiated: true,
+        messages: [{ role: 'incoming', text: 'Ping' }],
+        style: 'professional',
+        customInstructions: '',
+      },
+      {
+        settings: { backendUrl: 'http://[::1]:8787', customInstructionsDefault: 'Always add deadline.' },
+        fetchImpl: async (_url, init) => {
+          capturedBody = JSON.parse(init.body);
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ok: true, reply: 'Pong.', style: 'professional', provider: 'openai', messagesUsed: 1 }),
+          };
+        },
+      }
+    );
+    expect(capturedBody.customInstructions).toBe('');
+  });
+
+  it('redacts backendAuthToken and allowlists SAVE_SETTINGS for content script senders', async () => {
+    const store = {
+      waai_settings_v1: {
+        backendUrl: 'https://api.example.com',
+        backendAuthToken: 'secret-token-value',
+        theme: 'dark',
+      },
+    };
+    const origChrome = globalThis.chrome;
+    globalThis.chrome = {
+      runtime: { id: 'ext-123' },
+      storage: {
+        local: {
+          get: async (key) => ({ [key]: store[key] }),
+          set: async (obj) => { Object.assign(store, obj); },
+        },
+      },
+    };
+
+    try {
+      const getTabRes = await new Promise((resolve) => {
+        worker.handleRuntimeMessage({ type: 'GET_SETTINGS' }, { id: 'ext-123', tab: { id: 1 } }, resolve);
+      });
+      expect(getTabRes.ok).toBe(true);
+      expect(getTabRes.settings.backendAuthToken).toBeUndefined();
+      expect(getTabRes.settings.hasBackendAuthToken).toBe(true);
+
+      const getPopupRes = await new Promise((resolve) => {
+        worker.handleRuntimeMessage({ type: 'GET_SETTINGS' }, { id: 'ext-123' }, resolve);
+      });
+      expect(getPopupRes.settings.backendAuthToken).toBe('secret-token-value');
+
+      const blockedSave = await new Promise((resolve) => {
+        worker.handleRuntimeMessage(
+          { type: 'SAVE_SETTINGS', settings: { backendUrl: 'https://evil.example', backendAuthToken: 'hack' } },
+          { id: 'ext-123', tab: { id: 1 } },
+          resolve
+        );
+      });
+      expect(blockedSave.ok).toBe(false);
+      expect(store.waai_settings_v1.backendUrl).toBe('https://api.example.com');
+      expect(store.waai_settings_v1.backendAuthToken).toBe('secret-token-value');
+
+      const allowedSave = await new Promise((resolve) => {
+        worker.handleRuntimeMessage(
+          { type: 'SAVE_SETTINGS', settings: { theme: 'light', backendUrl: 'https://evil.example' } },
+          { id: 'ext-123', tab: { id: 1 } },
+          resolve
+        );
+      });
+      expect(allowedSave.ok).toBe(true);
+      expect(allowedSave.settings.theme).toBe('light');
+      expect(allowedSave.settings.backendUrl).toBe('https://api.example.com');
+      expect(allowedSave.settings.backendAuthToken).toBeUndefined();
+      expect(allowedSave.settings.hasBackendAuthToken).toBe(true);
+    } finally {
+      globalThis.chrome = origChrome;
+    }
   });
 });

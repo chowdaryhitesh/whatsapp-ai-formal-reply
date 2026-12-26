@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 
 const SECRET_PATTERNS = [
   { name: 'OpenAI API key', regex: /\bsk-[A-Za-z0-9_-]{20,}\b/g },
@@ -15,7 +15,14 @@ const SECRET_PATTERNS = [
 
 const IGNORE_DIRS = new Set(['.git', 'node_modules', 'playwright-report', 'test-results']);
 const IGNORE_FILES = new Set(['scan-secrets.mjs', 'security.test.js']);
-const TEXT_EXTS = new Set(['.js', '.mjs', '.cjs', '.json', '.html', '.css', '.md', '.txt', '.yml', '.yaml', '.example']);
+const TEXT_EXTS = new Set([
+  '.js', '.mjs', '.cjs', '.json', '.html', '.css', '.md', '.txt',
+  '.yml', '.yaml', '.example', '.sh', '.ps1', '.bat', '.toml', '.xml',
+]);
+
+function isLocalEnvFile(fileName) {
+  return fileName === '.env' || (fileName.startsWith('.env.') && fileName !== '.env.example');
+}
 
 function listFiles(rootDir) {
   const results = [];
@@ -27,7 +34,14 @@ function listFiles(rootDir) {
       results.push(...listFiles(full));
     } else if (entry.isFile()) {
       if (IGNORE_FILES.has(entry.name)) continue;
-      if (TEXT_EXTS.has(path.extname(entry.name).toLowerCase()) || entry.name.startsWith('.env')) {
+      // Skip local untracked .env files during full workspace scans; --staged still blocks them.
+      if (isLocalEnvFile(entry.name)) continue;
+      if (
+        TEXT_EXTS.has(path.extname(entry.name).toLowerCase()) ||
+        entry.name === 'Dockerfile' ||
+        entry.name.startsWith('Dockerfile.') ||
+        entry.name === '.env.example'
+      ) {
         results.push(full);
       }
     }
@@ -36,7 +50,7 @@ function listFiles(rootDir) {
 }
 
 function getStagedFiles() {
-  const out = execSync('git diff --cached --name-only --diff-filter=ACMR', { encoding: 'utf8' });
+  const out = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], { encoding: 'utf8' });
   return out
     .split(/\r?\n/)
     .map((s) => s.trim())
@@ -56,7 +70,7 @@ const findings = [];
 
 for (const filePath of files) {
   const base = path.basename(filePath);
-  if ((base === '.env' || (base.startsWith('.env.') && base !== '.env.example')) && stagedOnly) {
+  if (isLocalEnvFile(base) && stagedOnly) {
     findings.push({ file: filePath, rule: 'Staged .env file forbidden', line: 0 });
     continue;
   }

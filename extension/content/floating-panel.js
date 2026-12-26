@@ -447,6 +447,7 @@
     const styles = Array.isArray(options.styles) && options.styles.length > 0 ? options.styles : DEFAULT_STYLES;
     const callbacks = options.callbacks || {};
     const labels = {
+      ariaLabel: 'WhatsApp AI Formal Reply Assistant',
       fabText: 'AI Formal Reply',
       title: 'Formal Reply Assistant',
       waitingText: 'Waiting for active chat',
@@ -461,6 +462,7 @@
     let currentTheme = options.theme || 'dark';
     let collapsed = Boolean(options.collapsed);
     let busy = false;
+    let hasReply = false;
 
     const host = doc.createElement('div');
     host.id = PANEL_HOST_ID;
@@ -622,7 +624,7 @@
       els.charCount.textContent = `${len} char${len === 1 ? '' : 's'}`;
       els.copyBtn.disabled = busy || !hasText;
       els.insertBtn.disabled = busy || !hasText;
-      els.regenerateBtn.disabled = busy;
+      els.regenerateBtn.disabled = busy || (!hasReply && !hasText);
     }
 
     function clearAlerts() {
@@ -661,14 +663,16 @@
 
     function setReply(replyText, meta) {
       els.editor.value = String(replyText || '');
+      hasReply = els.editor.value.trim().length > 0;
       hideDraftConfirm();
       syncEditorButtons();
       if (meta) {
         const count = Number(meta.messagesUsed) || 0;
         const provider = meta.provider ? ` · ${meta.provider}` : '';
+        const sendMode = enableAutoSendToggle && autoSendEnabled ? 'Direct-chat auto-send ON' : 'Manual send';
         els.metaInfo.textContent = count > 0
-          ? `${count} msg${count === 1 ? '' : 's'} used${provider} · Manual send`
-          : `Manual send required${provider}`;
+          ? `${count} msg${count === 1 ? '' : 's'} used${provider} · ${sendMode}`
+          : `${sendMode}${provider}`;
       }
     }
 
@@ -682,14 +686,16 @@
     }
 
     function showDraftConfirmation(existingDraft) {
-      const preview = String(existingDraft || '').slice(0, 120);
-      els.draftPreview.textContent = `"${preview}${existingDraft.length > 120 ? '...' : ''}"`;
+      const safeDraft = String(existingDraft ?? '');
+      const preview = safeDraft.slice(0, 120);
+      els.draftPreview.textContent = `"${preview}${safeDraft.length > 120 ? '...' : ''}"`;
       els.draftConfirm.hidden = false;
     }
 
     function resetForConversationSwitch(info) {
       setConversationState(info);
       els.editor.value = '';
+      hasReply = false;
       clearAlerts();
       hideDraftConfirm();
       els.metaInfo.textContent = 'Conversation switched · Ready';
@@ -703,17 +709,27 @@
 
     let autoSendEnabled = Boolean(options.autoSendOnGenerate);
     const enableAutoSendToggle = Boolean(options.enableAutoSendToggle);
+    const privacySpans = panel.querySelectorAll('[data-role="privacy-indicator"] span');
 
     function syncAutoSendUi() {
       if (!enableAutoSendToggle) {
         els.autoSendWrap.hidden = true;
         els.generateBtn.textContent = labels.generateText;
+        if (privacySpans[1]) privacySpans[1].textContent = labels.privacyText;
         return;
       }
       els.autoSendWrap.hidden = false;
       els.autoSendToggle.checked = autoSendEnabled;
       els.autoSendWrap.dataset.active = autoSendEnabled ? 'true' : 'false';
       els.generateBtn.textContent = autoSendEnabled ? 'Generate & Send' : labels.generateText;
+      if (privacySpans[1]) {
+        privacySpans[1].textContent = autoSendEnabled
+          ? 'Reads the active chat only when you click Generate & Send. Auto-send is ON for direct chats only (skips groups and unsent drafts).'
+          : labels.privacyText;
+      }
+      if (!hasReply) {
+        els.metaInfo.textContent = autoSendEnabled ? 'Auto-send ON (direct chats only)' : 'Manual send required';
+      }
     }
 
     function setCollapsed(nextCollapsed) {
@@ -795,12 +811,13 @@
     });
 
     // Apply customizable channel labels safely via textContent (supports WhatsApp Web & Gmail).
+    fab.setAttribute('aria-label', `Open ${labels.ariaLabel}`);
+    panel.setAttribute('aria-label', labels.ariaLabel);
     const fabSpan = fab.querySelectorAll('span')[1];
     if (fabSpan) fabSpan.textContent = labels.fabText;
     const titleEl = panel.querySelector('.waai-title');
     if (titleEl) titleEl.textContent = labels.title;
     els.chatStatus.textContent = labels.waitingText;
-    const privacySpans = panel.querySelectorAll('[data-role="privacy-indicator"] span');
     if (privacySpans[1]) privacySpans[1].textContent = labels.privacyText;
     els.generateBtn.textContent = labels.generateText;
     els.insertBtn.textContent = labels.insertText;

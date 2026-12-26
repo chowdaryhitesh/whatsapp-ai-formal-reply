@@ -113,7 +113,7 @@
     } catch {
       return true;
     }
-    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1';
+    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1' || parsed.hostname === '[::1]';
     if (isLocal) return true;
     if (typeof chrome === 'undefined' || !chrome.permissions?.request) return true;
 
@@ -216,7 +216,7 @@
       }
       fillForm(res.settings);
       await notifyWhatsAppTabs(res.settings);
-      showToast('Settings saved and applied to open WhatsApp Web tabs.');
+      showToast('Settings saved and applied to open WhatsApp Web and Gmail tabs.');
     } finally {
       els.saveBtn.disabled = false;
     }

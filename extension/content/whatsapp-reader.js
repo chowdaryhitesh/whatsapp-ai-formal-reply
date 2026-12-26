@@ -163,10 +163,13 @@
     if (header) {
       const headerAria = (header.getAttribute?.('aria-label') || '').toLowerCase();
       if (headerAria.includes('group')) return true;
-      const subtitle = header.querySelector?.('[data-testid="conversation-info-header-chat-subtitle"], span[title*=", "]');
-      const subText = (subtitle?.getAttribute?.('title') || subtitle?.textContent || '').trim();
-      if (/\bparticipants?\b|\bgroup\b/i.test(subText) || (subText.match(/,/g) || []).length >= 1) {
-        return true;
+      const subtitle = header.querySelector?.('[data-testid="conversation-info-header-chat-subtitle"]');
+      if (subtitle) {
+        const subText = (subtitle.getAttribute?.('title') || subtitle.textContent || '').trim();
+        const commaCount = (subText.match(/,/g) || []).length;
+        if (/\bparticipants?\b|\bmembers?\b|\bgroup\b/i.test(subText) || commaCount >= 2 || (commaCount >= 1 && /\byou\b/i.test(subText))) {
+          return true;
+        }
       }
     }
 
@@ -429,8 +432,9 @@
     }
 
     const debounceMs = Math.max(30, Number(options.debounceMs) || 150);
-    let lastConversationId = getActiveConversationInfo(d).id;
-    let lastActive = getActiveConversationInfo(d).active;
+    const initialInfo = getActiveConversationInfo(d);
+    let lastConversationId = initialInfo.id;
+    let lastActive = initialInfo.active;
     let timer = null;
 
     function runCheck() {

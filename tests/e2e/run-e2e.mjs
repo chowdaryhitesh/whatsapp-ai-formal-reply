@@ -396,6 +396,7 @@ async function main() {
     await gmailPage.waitForTimeout(150);
     const gmailComposerText = await gmailPage.locator('[aria-label="Message Body"]').innerText();
     const gmailSendClicks = await gmailPage.evaluate(() => window.__gmailSendClicks);
+    const gmailEnterCount = await gmailPage.evaluate(() => window.__gmailEnterCount);
     await gmailPage.click('#switch-thread-btn');
     await gmailPage.waitForFunction(() => {
       const host = document.getElementById('wa-ai-formal-reply-host');
@@ -407,14 +408,15 @@ async function main() {
     await gmailPage.screenshot({ path: path.join(RESULTS_DIR, 'e2e-gmail-dark.png') });
     record(
       'Gmail Thread Extraction, Reply Insert & Switch',
-      'Panel injects once on mail.google.com, reads thread on click only, inserts once with 0 sends, and resets on thread switch',
-      `hostCount=${gmailHostCount}, noPreUpload=${gmailNoPreUpload}, sendClicks=${gmailSendClicks}, hasSubject=${gmailSentPayload.includes('Q4 Project Review Meeting')}`,
+      'Panel injects once on mail.google.com, reads thread on click only, inserts once with 0 sends/Enters, and resets on thread switch',
+      `hostCount=${gmailHostCount}, noPreUpload=${gmailNoPreUpload}, sendClicks=${gmailSendClicks}, enterCount=${gmailEnterCount}, hasSubject=${gmailSentPayload.includes('Q4 Project Review Meeting')}`,
       gmailHostCount === 1 &&
         gmailNoPreUpload &&
         gmailSentPayload.includes('Q4 Project Review Meeting') &&
         !gmailSentPayload.includes('old quoted email trail') &&
         gmailComposerText.trim().length > 0 &&
-        gmailSendClicks === 0
+        gmailSendClicks === 0 &&
+        gmailEnterCount === 0
     );
 
     // 11. Verify backend logs never recorded conversation text

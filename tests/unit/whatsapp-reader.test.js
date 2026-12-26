@@ -206,5 +206,23 @@ describe('Category A — WhatsApp Message Extraction & Detection', () => {
       'Ops'
     );
     expect(reader.isGroupConversation(groupAuthorDom.window.document)).toBe(true);
+
+    // Direct contact named "Doe, John" must not be misclassified as a group chat.
+    const commaNameDirectDom = buildWhatsAppDom(
+      makeBubble({ id: 'false_555@c.us_1', dir: 'in', text: 'Following up' }),
+      'Doe, John'
+    );
+    expect(reader.isGroupConversation(commaNameDirectDom.window.document)).toBe(false);
+
+    // Group subtitle with participant list IS classified as a group chat.
+    const groupSubtitleDom = new JSDOM(`
+      <div id="main">
+        <header>
+          <span data-testid="conversation-info-header-chat-title" title="Project Sync">Project Sync</span>
+          <span data-testid="conversation-info-header-chat-subtitle" title="Alice, Bob, You">Alice, Bob, You</span>
+        </header>
+      </div>
+    `, { url: 'https://web.whatsapp.com/' });
+    expect(reader.isGroupConversation(groupSubtitleDom.window.document)).toBe(true);
   });
 });

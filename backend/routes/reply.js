@@ -5,6 +5,8 @@ const { createProvider } = require('../services/providers');
 const { ProviderError } = require('../services/providers/base-provider');
 const { readJsonBody, sendJson } = require('../middleware/security');
 
+const MODEL_NAME_REGEX = /^[a-zA-Z0-9._:/-]{1,100}$/;
+
 function validateAndSanitizePayload(body, config) {
   const { limits } = config;
   if (!Array.isArray(body.messages) || body.messages.length === 0) {
@@ -59,10 +61,26 @@ function validateAndSanitizePayload(body, config) {
     );
   }
 
+  if (body.provider !== undefined && body.provider !== null && typeof body.provider !== 'string') {
+    throw new ProviderError('Provider override must be a string.', 'INVALID_PROVIDER', 400);
+  }
   const providerName = typeof body.provider === 'string' && body.provider.trim()
     ? body.provider.trim().toLowerCase()
     : config.aiProvider;
-  const model = typeof body.model === 'string' ? body.model.trim().slice(0, 120) : '';
+
+  let model = '';
+  if (body.model !== undefined && body.model !== null && body.model !== '') {
+    if (typeof body.model !== 'string') {
+      throw new ProviderError('Model override must be a string.', 'INVALID_MODEL', 400);
+    }
+    const trimmedModel = body.model.trim();
+    if (trimmedModel) {
+      if (!MODEL_NAME_REGEX.test(trimmedModel)) {
+        throw new ProviderError('Model name contains invalid characters or exceeds 100 characters.', 'INVALID_MODEL', 400);
+      }
+      model = trimmedModel;
+    }
+  }
   const regenerate = Boolean(body.regenerate);
   const channel = body.channel === 'gmail' ? 'gmail' : 'whatsapp';
   const subject = channel === 'gmail' && typeof body.subject === 'string'
@@ -137,6 +155,9 @@ async function handleGenerateReply(req, res, config, options = {}) {
     const code = err?.code || 'INTERNAL_ERROR';
     const message = err?.statusCode ? err.message : 'An unexpected error occurred while generating the reply.';
 
+    if (status === 413) {
+      res.setHeader('Connection', 'close');
+    }
     sendJson(res, status, { ok: false, error: message, code });
     return {
       status,

@@ -23,13 +23,13 @@ function sanitizeReplyOutput(raw) {
   let text = String(raw || '').trim();
   if (!text) return '';
 
-  // Remove common LLM wrapper prefixes if emitted accidentally.
-  text = text.replace(/^(?:suggested\s+reply|draft\s+reply|reply|response)\s*:\s*/i, '').trim();
-
-  // Strip a single pair of wrapping double quotes if the entire reply is quoted.
+  // Strip a single pair of wrapping double quotes first so quoted prefixes are also removed.
   if (text.length >= 2 && text.startsWith('"') && text.endsWith('"') && text.indexOf('"', 1) === text.length - 1) {
     text = text.slice(1, -1).trim();
   }
+
+  // Remove common LLM wrapper prefixes if emitted accidentally.
+  text = text.replace(/^(?:suggested\s+reply|draft\s+reply|reply|response)\s*:\s*/i, '').trim();
 
   return text;
 }

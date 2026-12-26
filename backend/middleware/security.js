@@ -4,12 +4,55 @@ const crypto = require('node:crypto');
 
 function matchesOrigin(origin, allowedPatterns) {
   if (!origin) return true; // Non-browser local health checks / curl
+  let parsedOrigin = null;
+  try {
+    parsedOrigin = new URL(origin);
+  } catch {
+    return false;
+  }
+
   for (const pattern of allowedPatterns || []) {
     if (pattern === '*') return true;
     if (pattern === origin) return true;
     if (pattern.endsWith('*')) {
       const prefix = pattern.slice(0, -1);
-      if (origin.startsWith(prefix)) return true;
+      if (prefix === 'chrome-extension://') {
+        if (/^chrome-extension:\/\/[a-z0-9-]+$/i.test(origin)) return true;
+        continue;
+      }
+      if (prefix.endsWith(':')) {
+        try {
+          const parsedPrefix = new URL(`${prefix}80`);
+          if (parsedOrigin.protocol === parsedPrefix.protocol && parsedOrigin.hostname === parsedPrefix.hostname) {
+            return true;
+          }
+        } catch {
+          // Ignore malformed pattern.
+        }
+        continue;
+      }
+      if (prefix.endsWith('/')) {
+        const prefixOrigin = prefix.slice(0, -1);
+        if (origin === prefixOrigin) return true;
+        if (origin.startsWith(prefix)) {
+          try {
+            const parsedPrefix = new URL(prefix);
+            if (
+              parsedOrigin.protocol === parsedPrefix.protocol &&
+              parsedOrigin.hostname === parsedPrefix.hostname &&
+              parsedOrigin.port === parsedPrefix.port
+            ) {
+              return true;
+            }
+          } catch {
+            // Ignore malformed pattern.
+          }
+        }
+        continue;
+      }
+      // Without a colon or slash boundary, do NOT permit arbitrary host-suffix matches
+      // (e.g. "https://example.com*" must never match "https://example.com.evil.com").
+      if (origin === prefix) return true;
     }
   }
   return false;
@@ -47,12 +90,13 @@ function sendJson(res, statusCode, payload) {
 
 function checkAuthToken(req, expectedToken) {
   if (!expectedToken) return true;
-  const auth = req.headers.authorization || '';
-  if (!auth.startsWith('Bearer ')) return false;
-  const provided = auth.slice('Bearer '.length).trim();
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expectedToken);
-  if (a.length !== b.length) return false;
+  const auth = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  if (!match) return false;
+  const provided = match[1].trim();
+  if (!provided) return false;
+  const a = crypto.createHash('sha256').update(provided, 'utf8').digest();
+  const b = crypto.createHash('sha256').update(String(expectedToken), 'utf8').digest();
   return crypto.timingSafeEqual(a, b);
 }
 
@@ -93,11 +137,18 @@ function readJsonBody(req, maxBytes) {
       totalBytes += chunk.length;
       if (totalBytes > maxBytes) {
         aborted = true;
+        req.pause();
         const err = new Error('Request payload exceeds maximum allowed size.');
         err.code = 'PAYLOAD_TOO_LARGE';
         err.statusCode = 413;
+        if (req.res) {
+          const destroyReq = () => req.destroy();
+          req.res.once('finish', destroyReq);
+          req.res.once('close', destroyReq);
+        } else {
+          setImmediate(() => req.destroy());
+        }
         reject(err);
-        req.resume();
         return;
       }
       chunks.push(chunk);

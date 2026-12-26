@@ -39,7 +39,7 @@
   const STORAGE_KEY = 'waai_settings_v1';
 
   function isLocalHostname(hostname) {
-    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
   }
 
   function normalizeBackendUrl(rawUrl) {
@@ -196,7 +196,10 @@
     const settings = options.settings ? sanitizeSettings(options.settings) : await loadSettings();
     const baseUrl = normalizeBackendUrl(settings.backendUrl);
     const style = VALID_STYLE_IDS.has(payload.style) ? payload.style : settings.defaultStyle;
-    const customInstructions = String(payload.customInstructions || settings.customInstructionsDefault || '')
+    const rawInstructions = payload.customInstructions !== undefined
+      ? payload.customInstructions
+      : (settings.customInstructionsDefault || '');
+    const customInstructions = String(rawInstructions)
       .trim()
       .slice(0, MAX_CUSTOM_INSTRUCTION_CHARS);
 
@@ -284,6 +287,31 @@
     }
   }
 
+  const CONTENT_SCRIPT_ALLOWED_SETTINGS = new Set(['theme', 'autoSendOnGenerate', 'panelCollapsedByDefault']);
+
+  function isContentScriptSender(sender) {
+    return Boolean(sender && sender.tab);
+  }
+
+  function redactSettingsForContentScript(settings) {
+    const { backendAuthToken, ...safe } = settings || {};
+    return {
+      ...safe,
+      hasBackendAuthToken: Boolean(backendAuthToken),
+    };
+  }
+
+  function filterContentScriptSettings(partial) {
+    if (!partial || typeof partial !== 'object') return {};
+    const filtered = {};
+    for (const key of CONTENT_SCRIPT_ALLOWED_SETTINGS) {
+      if (Object.prototype.hasOwnProperty.call(partial, key)) {
+        filtered[key] = partial[key];
+      }
+    }
+    return filtered;
+  }
+
   function handleRuntimeMessage(message, sender, sendResponse) {
     // Only accept messages from our own extension context.
     if (typeof chrome !== 'undefined' && chrome.runtime && sender && sender.id !== chrome.runtime.id) {
@@ -292,6 +320,7 @@
     }
 
     const type = message?.type;
+    const fromContentScript = isContentScriptSender(sender);
 
     if (type === 'GET_STYLES') {
       sendResponse({ ok: true, styles: REPLY_STYLES });
@@ -300,12 +329,26 @@
 
     if (type === 'GET_SETTINGS') {
       loadSettings()
-        .then((settings) => sendResponse({ ok: true, settings }))
+        .then((settings) => sendResponse({
+          ok: true,
+          settings: fromContentScript ? redactSettingsForContentScript(settings) : settings,
+        }))
         .catch((err) => sendResponse({ ok: false, error: err.message }));
       return true;
     }
 
     if (type === 'SAVE_SETTINGS') {
+      if (fromContentScript) {
+        const allowedPatch = filterContentScriptSettings(message.settings);
+        if (Object.keys(allowedPatch).length === 0) {
+          sendResponse({ ok: false, error: 'Content scripts may only update allowed UI preferences.' });
+          return false;
+        }
+        saveSettings(allowedPatch)
+          .then((settings) => sendResponse({ ok: true, settings: redactSettingsForContentScript(settings) }))
+          .catch((err) => sendResponse({ ok: false, error: err.message }));
+        return true;
+      }
       saveSettings(message.settings)
         .then((settings) => sendResponse({ ok: true, settings }))
         .catch((err) => sendResponse({ ok: false, error: err.message }));
@@ -348,9 +391,12 @@
     MAX_MESSAGES_HARD,
     MAX_MESSAGE_CHARS,
     MAX_CUSTOM_INSTRUCTION_CHARS,
+    CONTENT_SCRIPT_ALLOWED_SETTINGS,
     normalizeBackendUrl,
     sanitizeSettings,
     sanitizeMessagesForUpload,
+    redactSettingsForContentScript,
+    filterContentScriptSettings,
     loadSettings,
     saveSettings,
     checkBackendHealth,

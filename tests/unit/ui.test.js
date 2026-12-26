@@ -166,4 +166,31 @@ describe('Category E — User Interface (Popup, Floating Panel & Settings)', () 
     expect(doc.getElementById('test-connection-btn')).toBeTruthy();
     expect(doc.body.textContent).toContain('No API keys are ever stored in this browser extension');
   });
+
+  it('disables Regenerate until a reply exists, null-guards draft preview, and updates aria/privacy labels', () => {
+    const dom = createDom();
+    const panel = ui.createFloatingPanel({
+      doc: dom.window.document,
+      enableAutoSendToggle: true,
+      labels: { ariaLabel: 'Gmail AI Formal Email Reply Assistant' },
+    });
+
+    expect(panel.elements.regenerateBtn.disabled).toBe(true);
+    expect(panel.shadow.querySelector('.waai-panel').getAttribute('aria-label')).toBe('Gmail AI Formal Email Reply Assistant');
+
+    panel.setReply('Draft reply');
+    expect(panel.elements.regenerateBtn.disabled).toBe(false);
+
+    expect(() => panel.showDraftConfirmation(null)).not.toThrow();
+    expect(panel.elements.draftPreview.textContent).toBe('""');
+
+    panel.resetForConversationSwitch({ active: true, title: 'Next Chat' });
+    expect(panel.elements.regenerateBtn.disabled).toBe(true);
+
+    panel.elements.autoSendToggle.checked = true;
+    panel.elements.autoSendToggle.dispatchEvent(new dom.window.Event('change'));
+    const privacyText = panel.shadow.querySelector('[data-role="privacy-indicator"]').textContent;
+    expect(privacyText).toContain('Auto-send is ON');
+    expect(panel.elements.metaInfo.textContent).toContain('Auto-send ON');
+  });
 });

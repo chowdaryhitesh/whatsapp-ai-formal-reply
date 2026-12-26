@@ -48,13 +48,40 @@ function loadConfig(overrides = {}) {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const host = env.HOST || '127.0.0.1';
+  const nodeEnv = env.NODE_ENV || 'development';
+  const authToken = String(env.BACKEND_AUTH_TOKEN || '').trim();
+  const trustProxy = String(env.TRUST_PROXY || '').trim().toLowerCase() === 'true';
+
+  const hasGeminiFallback = Object.prototype.hasOwnProperty.call(env, 'GEMINI_FALLBACK_MODEL');
+  const geminiFallbackModel = hasGeminiFallback
+    ? String(env.GEMINI_FALLBACK_MODEL || '').trim()
+    : 'gemini-3.1-flash-lite';
+
+  if (nodeEnv === 'production' && host === '0.0.0.0') {
+    const hasWildcardOrigin = allowedOrigins.some((o) => o === '*' || o === 'chrome-extension://*');
+    if (!authToken) {
+      console.warn(
+        '[whatsapp-ai-formal-reply] SECURITY WARNING: NODE_ENV=production and HOST=0.0.0.0 with empty BACKEND_AUTH_TOKEN. ' +
+        'Set BACKEND_AUTH_TOKEN before exposing this backend publicly.'
+      );
+    }
+    if (hasWildcardOrigin) {
+      console.warn(
+        '[whatsapp-ai-formal-reply] SECURITY WARNING: NODE_ENV=production and HOST=0.0.0.0 with wildcard ALLOWED_ORIGINS. ' +
+        'Pin ALLOWED_ORIGINS to your specific chrome-extension://<extension-id> in production.'
+      );
+    }
+  }
+
   return {
     port: toPositiveInt(env.PORT, 8787, 1, 65535),
-    host: env.HOST || '127.0.0.1',
-    nodeEnv: env.NODE_ENV || 'development',
+    host,
+    nodeEnv,
+    trustProxy,
     aiProvider: String(env.AI_PROVIDER || 'openai').trim().toLowerCase(),
     allowedOrigins,
-    authToken: String(env.BACKEND_AUTH_TOKEN || '').trim(),
+    authToken,
     limits: {
       maxMessages: toPositiveInt(env.MAX_MESSAGES, 50, 1, 50),
       maxMessageChars: toPositiveInt(env.MAX_MESSAGE_CHARS, 1500, 100, 4000),
@@ -74,7 +101,7 @@ function loadConfig(overrides = {}) {
       gemini: {
         apiKey: String(env.GEMINI_API_KEY || '').trim(),
         model: String(env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim(),
-        fallbackModel: String(env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite').trim(),
+        fallbackModel: geminiFallbackModel,
         baseUrl: String(env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').trim().replace(/\/+$/, ''),
       },
       anthropic: {

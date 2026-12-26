@@ -6,7 +6,6 @@ ENV PORT=8787
 
 WORKDIR /app
 
-COPY backend/package.json ./backend/package.json
 COPY backend/ ./backend/
 
 USER node

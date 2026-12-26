@@ -27,13 +27,13 @@
     <form id="settings-form" class="grid" novalidate>
       <section class="card">
         <h2>General &amp; Appearance</h2>
-        <p class="card-desc">Customize how the floating assistant appears on WhatsApp Web.</p>
+        <p class="card-desc">Customize how the floating assistant appears on WhatsApp Web and Gmail.</p>
 
         <div class="field">
           <label for="theme-select">Theme</label>
           <select id="theme-select" name="theme">
-            <option value="dark">Dark (matches WhatsApp Dark)</option>
-            <option value="light">Light (matches WhatsApp Light)</option>
+            <option value="dark">Dark (matches WhatsApp / Gmail Dark)</option>
+            <option value="light">Light (matches WhatsApp / Gmail Light)</option>
             <option value="system">Follow System Preference</option>
           </select>
         </div>
@@ -46,7 +46,7 @@
 
       <section class="card">
         <h2>Reply Preferences</h2>
-        <p class="card-desc">Set defaults used when you explicitly click Generate Formal Reply.</p>
+        <p class="card-desc">Set defaults used when you explicitly click Generate.</p>
 
         <div class="field">
           <label for="default-style-select">Default Reply Style</label>
@@ -121,11 +121,11 @@
       <section class="card card-wide privacy-card">
         <h2>Privacy &amp; Security Guarantees</h2>
         <ul class="checklist">
-          <li>Reads only the currently active WhatsApp Web conversation, and only when you explicitly click <strong>Generate Formal Reply</strong> or <strong>Regenerate</strong>.</li>
-          <li>Transmits anonymized <code>incoming</code> / <code>outgoing</code> text turns only — never contact names, phone numbers, JIDs, or unrelated tabs.</li>
+          <li>Reads only the currently active WhatsApp Web conversation or open Gmail thread, and only when you explicitly click <strong>Generate</strong> or <strong>Regenerate</strong>.</li>
+          <li>Transmits anonymized <code>incoming</code> / <code>outgoing</code> text turns (plus the Gmail thread subject) only — never contact names, phone numbers, JIDs, or unrelated tabs.</li>
           <li>Stores zero message contents or generated replies persistently. Temporary payloads are cleared after each request.</li>
           <li>Never stores API keys in frontend code or browser storage. Provider credentials live strictly on the backend.</li>
-          <li>Never sends WhatsApp messages automatically. Existing unsent drafts are protected by confirmation before replacement.</li>
+          <li>Manual send by default. Optional one-click <strong>Generate &amp; Send</strong> applies only to direct WhatsApp chats with no unsent draft; Gmail and Regenerate always require manual send.</li>
         </ul>
       </section>
 

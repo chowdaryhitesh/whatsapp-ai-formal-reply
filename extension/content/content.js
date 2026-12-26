@@ -83,12 +83,6 @@
     if (sendInFlight) return;
     sendInFlight = true;
 
-    const latestSettingsRes = await sendRuntimeMessage({ type: 'GET_SETTINGS' });
-    if (latestSettingsRes.ok && latestSettingsRes.settings) {
-      settings = { ...settings, ...latestSettingsRes.settings };
-    }
-
-    const shouldAutoSend = Boolean(autoSend && !regenerate && settings.autoSendOnGenerate);
     let extraction = null;
     let payloadMessages = null;
 
@@ -96,18 +90,27 @@
       true,
       regenerate
         ? 'Regenerating formal reply...'
-        : shouldAutoSend
-          ? 'Generating & preparing to send...'
-          : 'Reading active chat and generating reply...'
+        : 'Reading active chat and generating reply...'
     );
 
     try {
+      const latestSettingsRes = await sendRuntimeMessage({ type: 'GET_SETTINGS' });
+      if (latestSettingsRes.ok && latestSettingsRes.settings) {
+        settings = { ...settings, ...latestSettingsRes.settings };
+      }
+
+      const shouldAutoSend = Boolean(autoSend && !regenerate && settings.autoSendOnGenerate);
+      if (shouldAutoSend) {
+        panel.setLoading(true, 'Generating & preparing to send...');
+      }
+
       extraction = extractMessages(document, { limit: settings.messageLimit || 20 });
       if (!extraction.active) {
         panel.setError('No active conversation detected. Please open a WhatsApp chat first.');
         return;
       }
 
+      const initialConvId = extraction.conversationId || getActiveConversationInfo(document).id;
       const isGroup = typeof isGroupConversation === 'function' ? isGroupConversation(document) : false;
 
       payloadMessages = sanitizeForTransmission(extraction.messages, settings.messageLimit || 20);
@@ -126,6 +129,12 @@
           regenerate: Boolean(regenerate),
         },
       });
+
+      const convAfterGenerate = getActiveConversationInfo(document).id;
+      if (!initialConvId || convAfterGenerate !== initialConvId) {
+        panel.setStatus('Conversation changed while generating — reply discarded to prevent cross-chat send.');
+        return;
+      }
 
       if (!response.ok) {
         panel.setError(response.error || 'Could not generate a reply. Please try again.');
@@ -167,10 +176,22 @@
       // Brief delay so WhatsApp Web's async Lexical editor commits the inserted text & enables Send.
       await new Promise((resolve) => setTimeout(resolve, 220));
 
+      const convBeforeSend = getActiveConversationInfo(document).id;
+      if (convBeforeSend !== initialConvId) {
+        panel.setStatus('Conversation changed before sending — auto-send cancelled.');
+        return;
+      }
+
+      const isGroupAfterDelay = typeof isGroupConversation === 'function' ? isGroupConversation(document) : false;
+      if (isGroupAfterDelay) {
+        panel.setStatus('Group chat detected — auto-send skipped. Review and send manually.');
+        return;
+      }
+
       const sendRes = sendComposerMessage({
         doc: document,
         allowAutoSend: true,
-        isGroup,
+        isGroup: isGroupAfterDelay,
         expectedText: response.reply,
       });
 
@@ -201,6 +222,10 @@
     });
 
     if (result.ok) {
+      if (result.pending) {
+        panel.setStatus('Draft pasted — please verify in composer before sending.');
+        return;
+      }
       panel.setStatus(
         result.mode === 'append'
           ? 'Reply appended to the composer. Press Send manually in WhatsApp when ready.'

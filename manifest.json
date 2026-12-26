@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WhatsApp AI Formal Reply",
   "version": "1.0.0",
-  "description": "Reads the active WhatsApp Web conversation or open Gmail thread only when requested and generates context-aware professional replies without ever sending automatically.",
+  "description": "Reads the active WhatsApp Web conversation or open Gmail thread only on demand and drafts context-aware professional replies (manual send by default; optional direct-chat auto-send on WhatsApp Web).",
   "permissions": [
     "storage",
     "activeTab"
@@ -14,8 +14,7 @@
     "http://127.0.0.1:*/*"
   ],
   "optional_host_permissions": [
-    "https://*/*",
-    "http://*/*"
+    "https://*/*"
   ],
   "background": {
     "service_worker": "extension/background/service-worker.js"

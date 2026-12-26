@@ -95,11 +95,17 @@ function buildSystemPrompt(styleId, customInstructions, regenerate, channel = 'w
   return lines.join('\n');
 }
 
+function escapePromptDelimiters(value) {
+  return String(value || '')
+    .replace(/<(\s*\/?\s*(?:subject|conversation|user_instructions)\b[^>]*)>/gi, '&lt;$1&gt;')
+    .replace(/<(\s*\/?\s*(?:subject|conversation|user_instructions)\b)/gi, '&lt;$1');
+}
+
 function formatConversation(messages) {
   return messages
     .map((m, idx) => {
       const speaker = m.role === 'outgoing' ? 'Outgoing (User)' : 'Incoming';
-      return `${idx + 1}. ${speaker}: ${m.text}`;
+      return `${idx + 1}. ${speaker}: ${escapePromptDelimiters(m.text)}`;
     })
     .join('\n');
 }
@@ -110,8 +116,15 @@ function buildPrompt({ messages, style, customInstructions = '', regenerate = fa
   const systemPrompt = buildSystemPrompt(resolvedStyle.id, customInstructions, Boolean(regenerate), resolvedChannel);
 
   const userParts = [];
-  if (resolvedChannel === 'gmail' && subject && String(subject).trim()) {
-    userParts.push('<subject>', String(subject).trim().slice(0, 200), '</subject>', '');
+  if (resolvedChannel === 'gmail' && subject) {
+    const cleanSubject = String(subject)
+      .replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200);
+    if (cleanSubject) {
+      userParts.push('<subject>', escapePromptDelimiters(cleanSubject), '</subject>', '');
+    }
   }
 
   userParts.push(
@@ -121,7 +134,7 @@ function buildPrompt({ messages, style, customInstructions = '', regenerate = fa
   );
 
   if (customInstructions && customInstructions.trim()) {
-    userParts.push('', '<user_instructions>', customInstructions.trim(), '</user_instructions>');
+    userParts.push('', '<user_instructions>', escapePromptDelimiters(customInstructions.trim()), '</user_instructions>');
   }
 
   userParts.push(
@@ -143,5 +156,6 @@ module.exports = {
   REPLY_STYLES,
   getStyleById,
   getPublicStyles,
+  escapePromptDelimiters,
   buildPrompt,
 };
