@@ -169,4 +169,31 @@ describe('Category C — WhatsApp Message Insertion & Draft Protection', () => {
     // DOM fallback must not have mutated composer synchronously
     expect(waInput.readComposerText(composer)).toBe('');
   });
+
+  it('sendComposerMessage strictly requires opt-in, direct chat, verified text, and non-mic button', () => {
+    const { doc, getSendClicks } = buildComposerDom('Certainly. Sending shortly.');
+
+    expect(waInput.sendComposerMessage({ doc, expectedText: 'Certainly. Sending shortly.' }).reason).toBe('AUTO_SEND_DISABLED');
+    expect(getSendClicks()).toBe(0);
+
+    expect(waInput.sendComposerMessage({ doc, allowAutoSend: true, isGroup: true, expectedText: 'Certainly. Sending shortly.' }).reason).toBe('GROUP_CHAT_BLOCKED');
+    expect(getSendClicks()).toBe(0);
+
+    expect(waInput.sendComposerMessage({ doc, allowAutoSend: true, isGroup: false, expectedText: 'Different text' }).reason).toBe('SEND_VERIFICATION_FAILED');
+    expect(getSendClicks()).toBe(0);
+
+    const sent = waInput.sendComposerMessage({ doc, allowAutoSend: true, isGroup: false, expectedText: 'Certainly. Sending shortly.' });
+    expect(sent.ok).toBe(true);
+    expect(sent.sent).toBe(true);
+    expect(getSendClicks()).toBe(1);
+
+    // Must never click the microphone / voice-note button
+    const micDom = new JSDOM(`
+      <div id="main"><footer>
+        <div contenteditable="true" role="textbox">Ready</div>
+        <button data-testid="ptt" aria-label="Voice message">Mic</button>
+      </footer></div>
+    `);
+    expect(waInput.sendComposerMessage({ doc: micDom.window.document, allowAutoSend: true, isGroup: false, expectedText: 'Ready' }).reason).toBe('SEND_BUTTON_NOT_FOUND');
+  });
 });

@@ -113,6 +113,7 @@
     <div class="chat-item active" data-chat="alice" id="chat-alice">Alice Johnson (Client)</div>
     <div class="chat-item" data-chat="bob" id="chat-bob">Bob Martinez (Finance)</div>
     <div class="chat-item" data-chat="empty" id="chat-empty">Empty Workspace Chat</div>
+    <div class="chat-item" data-chat="group" id="chat-group">Engineering Team (Group)</div>
   </aside>
 
   <div id="main" data-testid="conversation-panel-wrapper">
@@ -160,6 +161,12 @@
       empty: {
         title: 'Empty Workspace Chat',
         messages: [],
+      },
+      group: {
+        title: 'Engineering Team',
+        messages: [
+          { id: 'false_999@g.us_G1', dir: 'in', text: 'Can someone share the deployment status?', time: '16:00' },
+        ],
       },
     };
 

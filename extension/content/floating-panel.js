@@ -386,6 +386,31 @@
       background: rgba(0, 0, 0, 0.05);
     }
 
+    .waai-autosend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11.5px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .waai-autosend-row[data-active="true"] {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .waai-autosend-row input {
+      accent-color: #d97706;
+      margin: 0;
+    }
+
     .waai-meta-footer {
       font-size: 11px;
       color: var(--muted);
@@ -495,6 +520,11 @@
           <button type="button" class="waai-btn waai-btn-secondary" data-action="regenerate" title="Regenerate reply" aria-label="Regenerate reply" disabled>Regenerate</button>
         </div>
 
+        <label class="waai-autosend-row" data-role="autosend-wrap" hidden>
+          <span>Auto-send on Generate (direct chats only)</span>
+          <input type="checkbox" data-role="autosend-toggle" aria-label="Auto-send after Generate on direct chats only">
+        </label>
+
         <div class="waai-loading" data-role="loading" hidden>
           <span class="waai-spinner" aria-hidden="true"></span>
           <span data-role="loading-text">Generating context-aware reply...</span>
@@ -540,6 +570,8 @@
       customInput: panel.querySelector('[data-role="custom-instructions"]'),
       generateBtn: panel.querySelector('[data-action="generate"]'),
       regenerateBtn: panel.querySelector('[data-action="regenerate"]'),
+      autoSendWrap: panel.querySelector('[data-role="autosend-wrap"]'),
+      autoSendToggle: panel.querySelector('[data-role="autosend-toggle"]'),
       loading: panel.querySelector('[data-role="loading"]'),
       loadingText: panel.querySelector('[data-role="loading-text"]'),
       error: panel.querySelector('[data-role="error"]'),
@@ -669,21 +701,24 @@
       syncThemeIcon();
     }
 
+    let autoSendEnabled = Boolean(options.autoSendOnGenerate);
+    const enableAutoSendToggle = Boolean(options.enableAutoSendToggle);
+
+    function syncAutoSendUi() {
+      if (!enableAutoSendToggle) {
+        els.autoSendWrap.hidden = true;
+        els.generateBtn.textContent = labels.generateText;
+        return;
+      }
+      els.autoSendWrap.hidden = false;
+      els.autoSendToggle.checked = autoSendEnabled;
+      els.autoSendWrap.dataset.active = autoSendEnabled ? 'true' : 'false';
+      els.generateBtn.textContent = autoSendEnabled ? 'Generate & Send' : labels.generateText;
+    }
+
     function setCollapsed(nextCollapsed) {
       collapsed = Boolean(nextCollapsed);
-      // Apply customizable channel labels safely via textContent (supports WhatsApp Web & Gmail).
-    const fabSpan = fab.querySelectorAll('span')[1];
-    if (fabSpan) fabSpan.textContent = labels.fabText;
-    const titleEl = panel.querySelector('.waai-title');
-    if (titleEl) titleEl.textContent = labels.title;
-    els.chatStatus.textContent = labels.waitingText;
-    const privacySpans = panel.querySelectorAll('[data-role="privacy-indicator"] span');
-    if (privacySpans[1]) privacySpans[1].textContent = labels.privacyText;
-    els.generateBtn.textContent = labels.generateText;
-    els.insertBtn.textContent = labels.insertText;
-    els.editor.placeholder = labels.editorPlaceholder;
-
-    syncCollapseState();
+      syncCollapseState();
     }
 
     // Event bindings
@@ -701,6 +736,13 @@
       hideDraftConfirm();
       syncEditorButtons();
     });
+    els.autoSendToggle.addEventListener('change', () => {
+      autoSendEnabled = Boolean(els.autoSendToggle.checked);
+      syncAutoSendUi();
+      if (typeof callbacks.onAutoSendChange === 'function') {
+        callbacks.onAutoSendChange(autoSendEnabled);
+      }
+    });
     els.generateBtn.addEventListener('click', () => {
       clearAlerts();
       hideDraftConfirm();
@@ -709,6 +751,7 @@
           style: els.styleSelect.value,
           customInstructions: els.customInput.value.trim(),
           regenerate: false,
+          autoSend: enableAutoSendToggle && autoSendEnabled,
         });
       }
     });
@@ -765,6 +808,7 @@
 
     syncCollapseState();
     syncThemeIcon();
+    syncAutoSendUi();
     syncEditorButtons();
     doc.body.appendChild(host);
 
@@ -790,10 +834,19 @@
       showDraftConfirmation,
       hideDraftConfirm,
       resetForConversationSwitch,
+      setAutoSend: (enabled) => {
+        autoSendEnabled = Boolean(enabled);
+        syncAutoSendUi();
+      },
+      isAutoSendEnabled: () => enableAutoSendToggle && autoSendEnabled,
       applySettings: (settings) => {
         if (!settings) return;
         if (settings.theme) setTheme(settings.theme);
         if (settings.defaultStyle) els.styleSelect.value = settings.defaultStyle;
+        if (typeof settings.autoSendOnGenerate === 'boolean') {
+          autoSendEnabled = settings.autoSendOnGenerate;
+          syncAutoSendUi();
+        }
         if (typeof settings.customInstructionsDefault === 'string' && !els.customInput.value) {
           els.customInput.value = settings.customInstructionsDefault;
         }

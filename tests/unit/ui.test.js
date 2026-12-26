@@ -54,6 +54,7 @@ describe('Category E — User Interface (Popup, Floating Panel & Settings)', () 
       style: 'highly_formal',
       customInstructions: 'Keep it under two sentences.',
       regenerate: false,
+      autoSend: false,
     });
   });
 

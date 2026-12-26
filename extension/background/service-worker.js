@@ -30,6 +30,7 @@
     customInstructionsDefault: '',
     requestTimeoutMs: 25000,
     panelCollapsedByDefault: false,
+    autoSendOnGenerate: false,
   };
 
   const MAX_MESSAGES_HARD = 50;
@@ -88,6 +89,7 @@
       customInstructionsDefault,
       requestTimeoutMs,
       panelCollapsedByDefault: Boolean(merged.panelCollapsedByDefault),
+      autoSendOnGenerate: Boolean(merged.autoSendOnGenerate),
     };
   }
 

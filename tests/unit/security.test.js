@@ -82,15 +82,29 @@ describe('Category D — Privacy & Security Guarantees', () => {
     expect(popupSrc).not.toContain('<all_urls>');
   });
 
-  it('5. contains zero automatic message-sending calls in extension code', () => {
+  it('5. defaults auto-send to OFF, keeps Gmail manual-only, and gates WhatsApp send behind opt-in and group checks', () => {
+    expect(worker.DEFAULT_SETTINGS.autoSendOnGenerate).toBe(false);
+
+    // Gmail and shared UI/popup/settings must contain zero auto-send calls.
     for (const file of extFiles) {
+      if (file.endsWith('whatsapp-input.js')) continue;
       const content = fs.readFileSync(file, 'utf8');
-      expect(content).not.toMatch(/sendBtn\.click|\[data-testid="send"\]\.click|\.submit\(\)|key:\s*['"]Enter['"]/);
+      expect(content, `Unexpected direct send click in ${file}`).not.toMatch(/sendBtn\.click|\[data-testid="send"\]\.click|\.submit\(\)|key:\s*['"]Enter['"]/);
     }
-    const inputSrc = fs.readFileSync(path.join(ROOT, 'extension/content/whatsapp-input.js'), 'utf8');
-    expect(inputSrc).not.toMatch(/querySelector\([^)]*send/i);
+
     const gmailInputSrc = fs.readFileSync(path.join(ROOT, 'extension/content/gmail-input.js'), 'utf8');
     expect(gmailInputSrc).not.toMatch(/querySelector\([^)]*send/i);
+
+    const waInputSrc = fs.readFileSync(path.join(ROOT, 'extension/content/whatsapp-input.js'), 'utf8');
+    expect(waInputSrc).toContain('options.allowAutoSend !== true');
+    expect(waInputSrc).toContain('options.isGroup === true');
+    const insertStart = waInputSrc.indexOf('function insertTextIntoComposer');
+    const insertEnd = waInputSrc.indexOf('const SEND_BUTTON_SELECTORS');
+    expect(waInputSrc.slice(insertStart, insertEnd)).not.toContain('sendBtn');
+
+    const waContentSrc = fs.readFileSync(path.join(ROOT, 'extension/content/content.js'), 'utf8');
+    expect(waContentSrc).toContain('isGroupConversation');
+    expect(waContentSrc).toContain('if (isGroup)');
   });
 
   it('6. contains no console.log statements that could leak conversation text', () => {

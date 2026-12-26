@@ -143,6 +143,36 @@
     };
   }
 
+  function isGroupConversation(doc) {
+    const root = getConversationRoot(doc);
+    if (!root) return false;
+
+    // 1. Most reliable signal: WhatsApp group JIDs end with @g.us in data-id attributes.
+    if (root.querySelector?.('[data-id*="@g.us"]')) {
+      return true;
+    }
+
+    // 2. Explicit author labels inside incoming bubbles only appear in group chats.
+    const authors = root.querySelectorAll?.('[data-testid="msg-container"] [data-testid="author"]');
+    if (authors && authors.length > 0) {
+      return true;
+    }
+
+    // 3. Header metadata hints (participant list or "Group info" label).
+    const header = root.querySelector?.('header');
+    if (header) {
+      const headerAria = (header.getAttribute?.('aria-label') || '').toLowerCase();
+      if (headerAria.includes('group')) return true;
+      const subtitle = header.querySelector?.('[data-testid="conversation-info-header-chat-subtitle"], span[title*=", "]');
+      const subText = (subtitle?.getAttribute?.('title') || subtitle?.textContent || '').trim();
+      if (/\bparticipants?\b|\bgroup\b/i.test(subText) || (subText.match(/,/g) || []).length >= 1) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function hasActiveConversation(doc) {
     return getActiveConversationInfo(doc).active;
   }
@@ -459,6 +489,7 @@
     isWhatsAppWeb,
     getConversationRoot,
     getActiveConversationInfo,
+    isGroupConversation,
     hasActiveConversation,
     detectMessageDirection,
     extractMessageText,

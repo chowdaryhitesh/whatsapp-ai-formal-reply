@@ -332,6 +332,40 @@ async function main() {
       bobStatus.includes('Bob') && (await editor.inputValue()) === ''
     );
 
+    // 9b. One-click Generate & Send (opt-in, direct chats only; skips group chats)
+    const autoSendToggle = panelHost.locator('[data-role="autosend-toggle"]');
+    await autoSendToggle.check();
+    const generateBtnLabel = await generateBtn.textContent();
+    // Clear composer before one-click send on Bob (direct @c.us chat)
+    await composer.evaluate((el) => { el.innerHTML = ''; });
+    await generateBtn.click();
+    await waPage.waitForFunction(() => window.__waSendClickCount === 1, { timeout: 10000 });
+    const afterDirectSendClicks = await waPage.evaluate(() => window.__waSendClickCount);
+
+    // Switch to Group chat (@g.us) -> must generate draft cleanly and NOT auto-send
+    await waPage.click('#chat-group');
+    await waPage.waitForFunction(() => {
+      const host = document.getElementById('wa-ai-formal-reply-host');
+      const status = host?.shadowRoot?.querySelector('[data-role="chat-status"]');
+      return status && status.textContent.includes('Engineering Team');
+    }, { timeout: 5000 });
+    await composer.evaluate((el) => { el.innerHTML = ''; });
+    await generateBtn.click();
+    await waPage.waitForFunction(() => {
+      const host = document.getElementById('wa-ai-formal-reply-host');
+      const status = host?.shadowRoot?.querySelector('[data-role="status"]');
+      return status && status.textContent.includes('Group chat detected');
+    }, { timeout: 10000 });
+    const afterGroupSendClicks = await waPage.evaluate(() => window.__waSendClickCount);
+    await autoSendToggle.uncheck();
+
+    record(
+      'One-Click Generate & Send (Direct Only)',
+      'When opted in, direct chat sends once and group chat skips auto-send',
+      `btn="${generateBtnLabel}", directClicks=${afterDirectSendClicks}, groupClicks=${afterGroupSendClicks}`,
+      generateBtnLabel === 'Generate & Send' && afterDirectSendClicks === 1 && afterGroupSendClicks === 1
+    );
+
     // 10. Gmail E2E verification via mocked https://mail.google.com/** route
     const gmailPage = await context.newPage();
     await gmailPage.route('https://mail.google.com/**', async (route) => {

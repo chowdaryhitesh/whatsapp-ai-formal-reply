@@ -22,6 +22,7 @@
     customInstructionsDefault: '',
     requestTimeoutMs: 25000,
     panelCollapsedByDefault: false,
+    autoSendOnGenerate: false,
   };
 
   const els = {
@@ -30,6 +31,7 @@
     themeQuickBtn: document.getElementById('theme-quick-btn'),
     themeSelect: document.getElementById('theme-select'),
     collapsedCheckbox: document.getElementById('collapsed-checkbox'),
+    autoSendCheckbox: document.getElementById('autosend-checkbox'),
     defaultStyleSelect: document.getElementById('default-style-select'),
     messageLimitInput: document.getElementById('message-limit-input'),
     customInstructionsInput: document.getElementById('custom-instructions-input'),
@@ -76,6 +78,7 @@
   function fillForm(settings) {
     els.themeSelect.value = settings.theme || 'dark';
     els.collapsedCheckbox.checked = Boolean(settings.panelCollapsedByDefault);
+    if (els.autoSendCheckbox) els.autoSendCheckbox.checked = Boolean(settings.autoSendOnGenerate);
     els.defaultStyleSelect.value = settings.defaultStyle || 'professional';
     els.messageLimitInput.value = String(settings.messageLimit || 20);
     els.customInstructionsInput.value = settings.customInstructionsDefault || '';
@@ -91,6 +94,7 @@
     return {
       theme: els.themeSelect.value,
       panelCollapsedByDefault: els.collapsedCheckbox.checked,
+      autoSendOnGenerate: els.autoSendCheckbox ? els.autoSendCheckbox.checked : false,
       defaultStyle: els.defaultStyleSelect.value,
       messageLimit: Number(els.messageLimitInput.value),
       customInstructionsDefault: els.customInstructionsInput.value.trim(),

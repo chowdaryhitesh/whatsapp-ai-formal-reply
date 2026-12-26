@@ -193,4 +193,18 @@ describe('Category A — WhatsApp Message Extraction & Detection', () => {
     expect(payload).toEqual([{ role: 'incoming', text: 'Thanks 😊' }]);
     expect(payload[0]).not.toHaveProperty('id');
   });
+
+  it('distinguishes WhatsApp group chats from direct chats', () => {
+    const directDom = buildWhatsAppDom(makeBubble({ id: 'false_111@c.us_1', dir: 'in', text: 'Hello' }), 'Alice');
+    expect(reader.isGroupConversation(directDom.window.document)).toBe(false);
+
+    const groupJidDom = buildWhatsAppDom(makeBubble({ id: 'false_999@g.us_1', dir: 'in', text: 'Team ping' }), 'Engineering');
+    expect(reader.isGroupConversation(groupJidDom.window.document)).toBe(true);
+
+    const groupAuthorDom = buildWhatsAppDom(
+      makeBubble({ id: 'false_123_1', dir: 'in', text: 'Hi all', extra: '<span data-testid="author">Bob</span>' }),
+      'Ops'
+    );
+    expect(reader.isGroupConversation(groupAuthorDom.window.document)).toBe(true);
+  });
 });

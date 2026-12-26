@@ -29,8 +29,8 @@ This document describes the concrete technical privacy and security protections 
    - Extension source files contain no `console.log`/`info`/`debug`/`warn`/`error` statements.
    - The backend structured logger emits strictly operational fields: timestamp, HTTP method, route path, status code, duration (ms), integer message count, style ID, provider name, and error code. Message text, replies, contact names, and custom instructions are never logged.
 
-9. **No Automatic Message Sending**
-   The extension contains zero logic to click WhatsApp's Send button or dispatch `Enter` key events. Users review, edit, insert (with draft-overwrite protection), and manually press Send in WhatsApp Web.
+9. **Manual Send by Default (Optional One-Click Direct Send on WhatsApp Only)**
+   By default (`autoSendOnGenerate: false`), the extension never sends messages automatically — users review, edit, insert (with draft-overwrite protection), and press Send manually. If you explicitly toggle **Auto-send on Generate (direct chats only)** inside the WhatsApp floating panel or Settings, clicking **Generate & Send** reads the active direct chat, generates a reply, inserts it, verifies the composer text, and clicks Send once. Auto-send remains strictly **disabled** for group chats (`@g.us`, multi-author headers), whenever an unsent draft exists, on **Regenerate**, and across all of **Gmail** (which is always manual-send).
 
 10. **What Leaves Your Computer**
     When you click **Generate Formal Reply** (or **Regenerate**):

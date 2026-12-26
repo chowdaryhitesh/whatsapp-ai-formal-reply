@@ -5,10 +5,12 @@
   const {
     isWhatsAppWeb,
     getActiveConversationInfo,
+    isGroupConversation,
     extractMessages,
     sanitizeForTransmission,
     createConversationObserver,
     insertTextIntoComposer,
+    sendComposerMessage,
     createFloatingPanel,
   } = ns;
 
@@ -23,10 +25,12 @@
     theme: 'dark',
     customInstructionsDefault: '',
     panelCollapsedByDefault: false,
+    autoSendOnGenerate: false,
   };
 
   let panel = null;
   let observer = null;
+  let sendInFlight = false;
 
   function sendRuntimeMessage(message) {
     return new Promise((resolve) => {
@@ -75,16 +79,27 @@
    * Explicit user-triggered generation ONLY.
    * Messages are never read or transmitted outside this click handler.
    */
-  async function handleGenerate({ style, customInstructions, regenerate }) {
+  async function handleGenerate({ style, customInstructions, regenerate, autoSend }) {
+    if (sendInFlight) return;
+    sendInFlight = true;
+
     const latestSettingsRes = await sendRuntimeMessage({ type: 'GET_SETTINGS' });
     if (latestSettingsRes.ok && latestSettingsRes.settings) {
       settings = { ...settings, ...latestSettingsRes.settings };
     }
 
+    const shouldAutoSend = Boolean(autoSend && !regenerate && settings.autoSendOnGenerate);
     let extraction = null;
     let payloadMessages = null;
 
-    panel.setLoading(true, regenerate ? 'Regenerating formal reply...' : 'Reading active chat and generating reply...');
+    panel.setLoading(
+      true,
+      regenerate
+        ? 'Regenerating formal reply...'
+        : shouldAutoSend
+          ? 'Generating & preparing to send...'
+          : 'Reading active chat and generating reply...'
+    );
 
     try {
       extraction = extractMessages(document, { limit: settings.messageLimit || 20 });
@@ -92,6 +107,8 @@
         panel.setError('No active conversation detected. Please open a WhatsApp chat first.');
         return;
       }
+
+      const isGroup = typeof isGroupConversation === 'function' ? isGroupConversation(document) : false;
 
       payloadMessages = sanitizeForTransmission(extraction.messages, settings.messageLimit || 20);
       if (payloadMessages.length === 0) {
@@ -119,7 +136,50 @@
         messagesUsed: response.messagesUsed || payloadMessages.length,
         provider: response.provider || '',
       });
-      panel.setStatus('Draft ready. Review carefully, then insert into WhatsApp.');
+
+      if (!shouldAutoSend) {
+        panel.setStatus('Draft ready. Review carefully, then insert into WhatsApp.');
+        return;
+      }
+
+      if (isGroup) {
+        panel.setStatus('Group chat detected — auto-send skipped. Review and send manually.');
+        return;
+      }
+
+      const insertRes = insertTextIntoComposer(response.reply, {
+        doc: document,
+        mode: 'replace',
+        confirmReplace: false,
+      });
+
+      if (insertRes.reason === 'DRAFT_EXISTS') {
+        panel.showDraftConfirmation(insertRes.existingDraft);
+        panel.setStatus('Unsent draft detected — auto-send paused to protect your existing text.');
+        return;
+      }
+
+      if (!insertRes.ok) {
+        panel.setError(insertRes.message || 'Could not insert reply. Auto-send cancelled.');
+        return;
+      }
+
+      // Brief delay so WhatsApp Web's async Lexical editor commits the inserted text & enables Send.
+      await new Promise((resolve) => setTimeout(resolve, 220));
+
+      const sendRes = sendComposerMessage({
+        doc: document,
+        allowAutoSend: true,
+        isGroup,
+        expectedText: response.reply,
+      });
+
+      if (!sendRes.ok) {
+        panel.setError(sendRes.message || 'Reply inserted, but auto-send did not complete. Please send manually.');
+        return;
+      }
+
+      panel.setStatus('Reply generated and sent.');
     } catch {
       panel.setError('Unexpected error while generating reply. Check your backend connection.');
     } finally {
@@ -128,6 +188,7 @@
       payloadMessages = null;
       if (extraction?.messages) extraction.messages.length = 0;
       extraction = null;
+      sendInFlight = false;
       panel.setLoading(false);
     }
   }
@@ -161,6 +222,11 @@
     await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings: { theme: nextTheme } });
   }
 
+  async function handleAutoSendChange(enabled) {
+    settings.autoSendOnGenerate = Boolean(enabled);
+    await sendRuntimeMessage({ type: 'SAVE_SETTINGS', settings: { autoSendOnGenerate: settings.autoSendOnGenerate } });
+  }
+
   function mountPanel() {
     panel = createFloatingPanel({
       doc: document,
@@ -168,11 +234,14 @@
       defaultStyle: settings.defaultStyle,
       customInstructionsDefault: settings.customInstructionsDefault,
       collapsed: settings.panelCollapsedByDefault,
+      enableAutoSendToggle: true,
+      autoSendOnGenerate: settings.autoSendOnGenerate,
       callbacks: {
         onGenerate: handleGenerate,
         onCopy: copyReplyText,
         onInsert: handleInsert,
         onThemeChange: handleThemeChange,
+        onAutoSendChange: handleAutoSendChange,
         onOpenSettings: () => sendRuntimeMessage({ type: 'OPEN_OPTIONS' }),
       },
     });

@@ -288,10 +288,76 @@
     };
   }
 
+  const SEND_BUTTON_SELECTORS = [
+    '#main footer button[data-testid="send"]',
+    '#main footer [data-testid="compose-btn-send"]',
+    '#main footer button[aria-label="Send"]',
+    '[data-testid="conversation-panel-wrapper"] footer button[data-testid="send"]',
+    'footer button[data-testid="send"]',
+    'footer button[aria-label="Send"]',
+  ];
+
+  function findSendButton(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.querySelector !== 'function') return null;
+    for (const selector of SEND_BUTTON_SELECTORS) {
+      const el = d.querySelector(selector);
+      if (!el || !el.isConnected) continue;
+      if (el.disabled || el.getAttribute?.('aria-disabled') === 'true') continue;
+      const testId = (el.getAttribute?.('data-testid') || '').toLowerCase();
+      const aria = (el.getAttribute?.('aria-label') || '').toLowerCase();
+      // Never click the microphone / voice-note button.
+      if (testId === 'ptt' || aria.includes('voice') || aria.includes('mic')) continue;
+      return el;
+    }
+    return null;
+  }
+
+  /**
+   * Explicitly opt-in Send helper for One-click Generate & Send on direct WhatsApp chats.
+   * Requires allowAutoSend === true and verifies expectedText is present in the composer
+   * before clicking Send exactly once.
+   */
+  function sendComposerMessage(options = {}) {
+    if (options.allowAutoSend !== true) {
+      return { ok: false, reason: 'AUTO_SEND_DISABLED', message: 'Auto-send is disabled.' };
+    }
+    if (options.isGroup === true) {
+      return { ok: false, reason: 'GROUP_CHAT_BLOCKED', message: 'Auto-send is disabled for group chats.' };
+    }
+    const doc = options.doc || (typeof document !== 'undefined' ? document : null);
+    const composer = options.composer || findComposer(doc);
+    if (!composer || !composer.isConnected) {
+      return { ok: false, reason: 'COMPOSER_NOT_FOUND', message: 'WhatsApp composer was not found.' };
+    }
+    const expected = normalizeComposerText(options.expectedText);
+    const actual = readComposerText(composer);
+    if (!expected || (!actual.includes(expected) && actual !== expected)) {
+      return {
+        ok: false,
+        reason: 'SEND_VERIFICATION_FAILED',
+        message: 'Composer text did not match the generated reply. Message was not sent.',
+      };
+    }
+    const sendBtn = findSendButton(doc);
+    if (!sendBtn) {
+      return {
+        ok: false,
+        reason: 'SEND_BUTTON_NOT_FOUND',
+        message: 'Send button is unavailable. Please press Send manually in WhatsApp.',
+      };
+    }
+    sendBtn.click();
+    return { ok: true, sent: true };
+  }
+
   return {
     COMPOSER_SELECTORS,
+    SEND_BUTTON_SELECTORS,
     findComposer,
+    findSendButton,
     readComposerText,
     insertTextIntoComposer,
+    sendComposerMessage,
   };
 });
